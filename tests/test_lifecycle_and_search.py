@@ -65,6 +65,9 @@ def db_session(engine):
     connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(bind=connection)
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    # Isolate tests from any pre-existing documents in the DB (rolled back by outer.rollback()).
+    session.query(DocumentJob).delete()
+    session.flush()
     try:
         yield session
     finally:

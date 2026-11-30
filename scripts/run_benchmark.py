@@ -41,9 +41,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.db.models import DocumentChunk, DocumentJob, JobStatus
-from app.db.session import SessionLocal
-from app.services.embedder import (
+from app.db.models import DocumentChunk, DocumentJob, JobStatus  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.services.embedder import (  # noqa: E402
     E5Mode,
     EmbeddingModelKey,
     embedding_service,
