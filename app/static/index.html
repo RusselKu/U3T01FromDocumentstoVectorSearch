@@ -3,12 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DocIntel Archive | Asynchronous Document Intelligence</title>
-    <!-- Google Fonts: Playfair Display (Serif), Source Serif 4, Cinzel & JetBrains Mono -->
+    <title>DocIntel Archive | U3T01 From Documents to Vector Search</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <!-- FontAwesome icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -16,36 +14,36 @@
     <div class="top-gold-bar"></div>
 
     <div class="app-container">
-        <!-- Header -->
         <header class="navbar">
             <div class="logo">
                 <i class="fa-solid fa-book-bookmark logo-icon"></i>
                 <div>
                     <h1>DocIntel Archive</h1>
-                    <p class="subtitle">Patrón Claim-Check & Processing OCR Asíncrono</p>
+                    <p class="subtitle">De documentos a búsqueda vectorial · pgvector + Agente RAG</p>
                 </div>
             </div>
             <div class="nav-links">
-                <a href="http://localhost:5555" target="_blank" class="btn-secondary">
-                    <i class="fa-solid fa-chart-line"></i> Flower Dashboard (:5555)
+                <a href="http://localhost:5555" target="_blank" rel="noopener" class="btn-secondary">
+                    <i class="fa-solid fa-chart-line"></i> Flower (:5555)
                 </a>
-                <a href="/docs" target="_blank" class="btn-secondary">
+                <a href="/docs" target="_blank" rel="noopener" class="btn-secondary">
                     <i class="fa-solid fa-code"></i> OpenAPI Docs
                 </a>
             </div>
         </header>
 
-        <!-- Main Content Grid -->
+        <!-- Toast for lifecycle / error feedback -->
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
         <main class="dashboard-grid">
-            <!-- Left Panel: Upload & Job Status -->
+            <!-- Upload -->
             <section class="card formal-panel upload-section">
                 <div class="panel-header">
                     <h2><i class="fa-solid fa-file-arrow-up"></i> Ingesta de Documentos</h2>
-                    <span class="gold-badge">Patrón Claim-Check</span>
+                    <span class="gold-badge">Claim-Check</span>
                 </div>
-                <p class="section-desc">Cargue expedientes y archivos para análisis y extracción de texto en segundo plano.</p>
+                <p class="section-desc">Cada documento se procesa en segundo plano: extracción → chunking (200 palabras, overlap 40) → embeddings con los 3 modelos → pgvector.</p>
 
-                <!-- Drag & Drop Zone -->
                 <div class="drop-zone" id="dropZone">
                     <div class="drop-zone-content">
                         <i class="fa-solid fa-scroll drop-icon"></i>
@@ -68,101 +66,80 @@
                     <i class="fa-solid fa-feather-pointed"></i> Iniciar Procesamiento Asíncrono
                 </button>
 
-                <!-- Status Progress Card -->
                 <div id="statusCard" class="status-card hidden">
                     <div class="status-header">
                         <span class="status-title">Estado del Job</span>
                         <span id="jobStatusBadge" class="badge badge-pending">PENDING</span>
                     </div>
                     <p id="jobIdText" class="job-id-mono">ID: -</p>
-                    
                     <div class="progress-bar-container">
                         <div id="progressBar" class="progress-bar" style="width: 0%;"></div>
                     </div>
                     <p id="statusMessageText" class="status-msg">Encolando documento en Redis...</p>
-                    
                     <div class="status-metrics">
                         <div>
-                            <span class="metric-label">Tiempo Transcurrido</span>
+                            <span class="metric-label">Tiempo</span>
                             <span id="timeElapsed" class="metric-val">0.0s</span>
                         </div>
                         <div>
                             <span class="metric-label">Formato</span>
                             <span id="fileFormatBadge" class="metric-val">-</span>
                         </div>
+                        <div>
+                            <span class="metric-label">Chunks</span>
+                            <span id="chunkCountText" class="metric-val">0</span>
+                        </div>
                     </div>
-
-                    <button id="btnRunBenchmark" class="btn-secondary full-width margin-top hidden">
-                        <i class="fa-solid fa-scale-balanced"></i> Benchmark Empírico de Parseadores
-                    </button>
                 </div>
             </section>
 
-            <!-- Right Panel: Results & Intelligence -->
+            <!-- Extracted text -->
             <section class="card formal-panel results-section">
                 <div class="results-header">
-                    <h2><i class="fa-solid fa-paragraph"></i> Texto Extraído & Análisis</h2>
+                    <h2><i class="fa-solid fa-paragraph"></i> Texto Extraído & Metadatos</h2>
                     <div class="result-actions hidden" id="resultActions">
                         <button id="btnCopyText" class="btn-icon-label"><i class="fa-solid fa-copy"></i> Copiar</button>
                         <button id="btnDownloadText" class="btn-icon-label"><i class="fa-solid fa-file-export"></i> Exportar TXT</button>
                     </div>
                 </div>
 
-                <!-- Empty State -->
                 <div id="emptyResultState" class="empty-state">
                     <i class="fa-solid fa-newspaper"></i>
-                    <p>Cargue un documento para consultar la transcripción de texto y el reporte de metadatos.</p>
+                    <p>Cargue un documento o pulse <strong>Ver</strong> en la tabla para consultar su texto y metadatos.</p>
                 </div>
 
-                <!-- Metadata Grid -->
                 <div id="metadataGrid" class="metadata-grid hidden">
                     <div class="meta-card">
                         <i class="fa-solid fa-font icon"></i>
-                        <div>
-                            <span class="meta-val" id="metaWords">0</span>
-                            <span class="meta-key">Palabras Totales</span>
-                        </div>
+                        <div><span class="meta-val" id="metaWords">0</span><span class="meta-key">Palabras</span></div>
                     </div>
                     <div class="meta-card">
                         <i class="fa-solid fa-globe icon"></i>
-                        <div>
-                            <span class="meta-val" id="metaLang">N/A</span>
-                            <span class="meta-key">Idioma Detectado</span>
-                        </div>
+                        <div><span class="meta-val" id="metaLang">N/A</span><span class="meta-key">Idioma</span></div>
                     </div>
                     <div class="meta-card">
                         <i class="fa-solid fa-hourglass-half icon"></i>
-                        <div>
-                            <span class="meta-val" id="metaReadTime">0 min</span>
-                            <span class="meta-key">Lectura Estimada</span>
-                        </div>
+                        <div><span class="meta-val" id="metaReadTime">0 min</span><span class="meta-key">Lectura</span></div>
                     </div>
                     <div class="meta-card">
-                        <i class="fa-solid fa-stamp icon"></i>
-                        <div>
-                            <span class="meta-val" id="metaParser">N/A</span>
-                            <span class="meta-key">Motor Utilizado</span>
-                        </div>
+                        <i class="fa-solid fa-puzzle-piece icon"></i>
+                        <div><span class="meta-val" id="metaChunks">0</span><span class="meta-key">Chunks</span></div>
                     </div>
                 </div>
 
-                <!-- Extracted Text Container -->
                 <div id="textContainer" class="text-container hidden">
                     <textarea id="extractedTextarea" readonly placeholder="El contenido textual extraído aparecerá en esta zona..."></textarea>
-                </div>
-
-                <!-- Benchmark Display Container -->
-                <div id="benchmarkContainer" class="benchmark-container hidden">
-                    <h3><i class="fa-solid fa-diagram-project"></i> Benchmark Comparativo de Parseadores</h3>
-                    <div id="benchmarkContent" class="benchmark-cards"></div>
                 </div>
             </section>
         </main>
 
-        <!-- History Table Section -->
+        <!-- Documents registry with lifecycle actions -->
         <section class="card formal-panel history-section">
             <div class="history-header">
-                <h2><i class="fa-solid fa-box-archive"></i> Registro Histórico de Documentos</h2>
+                <div>
+                    <h2><i class="fa-solid fa-box-archive"></i> Documentos Registrados</h2>
+                    <p class="section-desc compact">Desactivar oculta el documento de las búsquedas sin borrar sus vectores · Reactivar lo devuelve sin reprocesar · Eliminar borra documento, chunks, embeddings y archivo.</p>
+                </div>
                 <button id="btnRefreshHistory" class="btn-secondary"><i class="fa-solid fa-rotate"></i> Actualizar</button>
             </div>
 
@@ -170,22 +147,91 @@
                 <table class="history-table">
                     <thead>
                         <tr>
-                            <th>Job ID</th>
                             <th>Documento</th>
-                            <th>Formato</th>
-                            <th>Tamaño</th>
                             <th>Estado</th>
-                            <th>Duración</th>
+                            <th>Progreso</th>
+                            <th>Chunks</th>
+                            <th>Búsqueda</th>
+                            <th>Tamaño</th>
                             <th>Fecha</th>
-                            <th>Acciones</th>
+                            <th class="col-actions">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="historyTableBody">
-                        <tr>
-                            <td colspan="8" class="text-center">Consultando registros en base de datos...</td>
-                        </tr>
+                        <tr><td colspan="8" class="text-center">Consultando registros en base de datos...</td></tr>
                     </tbody>
                 </table>
+            </div>
+            <p id="historyFooter" class="table-footer"></p>
+        </section>
+
+        <!-- Semantic search -->
+        <section class="card formal-panel search-section">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-magnifying-glass"></i> Búsqueda Semántica</h2>
+                <span class="gold-badge">pgvector · coseno</span>
+            </div>
+            <p class="section-desc">Solo se buscan chunks de documentos <strong>activos</strong> y <strong>COMPLETED</strong>.</p>
+
+            <form id="searchForm" class="search-form">
+                <input type="text" id="searchQuery" class="text-input grow" placeholder="Escriba su consulta…" required>
+                <label class="field">
+                    <span class="field-label">Modelo</span>
+                    <select id="searchModel" class="text-input"></select>
+                </label>
+                <label class="field narrow">
+                    <span class="field-label">top_k</span>
+                    <input type="number" id="searchTopK" class="text-input" value="5" min="1" max="50">
+                </label>
+                <button type="submit" id="btnSearch" class="btn-primary">
+                    <i class="fa-solid fa-magnifying-glass"></i> Buscar
+                </button>
+            </form>
+            <p id="modelInfo" class="model-info"></p>
+
+            <div id="searchMeta" class="search-meta hidden"></div>
+            <div id="searchResults" class="result-cards"></div>
+        </section>
+
+        <!-- RAG agent -->
+        <section class="card formal-panel agent-section">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-robot"></i> Agente RAG</h2>
+                <span class="gold-badge">Tool calling + citas</span>
+            </div>
+            <p class="section-desc">El agente decide cuándo llamar a <code>search_corpus</code> y cita cada afirmación como <code>[archivo, chunk #n]</code>.</p>
+
+            <form id="agentForm" class="search-form">
+                <input type="text" id="agentQuestion" class="text-input grow" placeholder="Haga una pregunta sobre el corpus…" required>
+                <label class="field">
+                    <span class="field-label">Modelo de búsqueda</span>
+                    <select id="agentModel" class="text-input">
+                        <option value="">Por defecto del servidor</option>
+                    </select>
+                </label>
+                <button type="submit" id="btnAsk" class="btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Preguntar
+                </button>
+            </form>
+
+            <div id="agentOutput" class="agent-output hidden">
+                <div class="agent-answer-block">
+                    <div class="agent-answer-header">
+                        <span class="status-title">Respuesta</span>
+                        <span id="agentModels" class="job-id-mono"></span>
+                    </div>
+                    <div id="agentAnswer" class="agent-answer"></div>
+                </div>
+                <div class="agent-columns">
+                    <div>
+                        <h3 class="sub-heading"><i class="fa-solid fa-quote-left"></i> Citas</h3>
+                        <ul id="agentCitations" class="citation-list"></ul>
+                    </div>
+                    <div>
+                        <h3 class="sub-heading"><i class="fa-solid fa-list-ol"></i> Traza de tool calls</h3>
+                        <ol id="agentTrace" class="trace-list"></ol>
+                    </div>
+                </div>
             </div>
         </section>
     </div>
