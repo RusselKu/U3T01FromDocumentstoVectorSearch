@@ -341,6 +341,34 @@ class RAGAgentService:
         try:
             return client.chat.completions.create(**kwargs)
         except OpenAIError as exc:
+            # Some OpenAI-compatible providers (e.g. Groq) raise 400 `tool_use_failed`
+            # when `tool_choice="none"` is passed alongside `tools` and the model still
+            # attempts a tool call. Retry once without `tools` to obtain a clean synthesis.
+            if not allow_tools and "tool_use_failed" in str(exc):
+                logger.warning(
+                    "Retrying final synthesis without tools after provider tool_use_failed: %s",
+                    exc,
+                )
+                fallback_messages = [
+                    *messages,
+                    {
+                        "role": "user",
+                        "content": (
+                            "No further tool calls are allowed. Provide the final answer now "
+                            "using only the evidence already retrieved, with [filename, chunk #n] "
+                            "citations."
+                        ),
+                    },
+                ]
+                try:
+                    return client.chat.completions.create(
+                        model=self.llm_model,
+                        temperature=self.temperature,
+                        messages=fallback_messages,
+                    )
+                except OpenAIError as retry_exc:
+                    exc = retry_exc
+
             logger.error("Upstream LLM API error (%s): %s", type(exc).__name__, exc)
             raise AgentUpstreamError(
                 f"Upstream LLM request failed ({type(exc).__name__}). "
