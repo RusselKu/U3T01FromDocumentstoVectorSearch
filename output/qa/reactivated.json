@@ -1,0 +1,34 @@
+{
+  "job_id": "35d418b8-50e5-44e6-b215-dce0928d2711",
+  "filename": "U3T01_AGENTS_Guide.txt",
+  "is_active": true,
+  "status": "COMPLETED",
+  "chunk_count": 4,
+  "completed_at": "2026-12-01 00:56:20.538258",
+  "started_at": "2026-12-01 00:53:47.363822",
+  "processing_duration_sec": 153.206,
+  "vector_hashes": {
+    "33": "7b8f700550031b04bd9a4a29f4a99eb344f3b72f2cec0221a2fcfc84420e1e8b",
+    "34": "27373cd3ee023eed9ec1be59f7b832afd2219654f95ad0fa815a4acc2feaedff",
+    "35": "3b32ee004819c498a79bf6011aba6426467dde3b00610b50246e8d44c93bbbd6",
+    "36": "478d260572daec2c07216dc03b70200d505fb7b4bd29a3b5cd37d841cfd4f94f"
+  },
+  "storage_path": "/app/storage/uploads/35d418b8-50e5-44e6-b215-dce0928d2711.txt",
+  "searches": [
+    {
+      "model": "u2t02",
+      "target_present": true,
+      "total_results": 50
+    },
+    {
+      "model": "symmetric",
+      "target_present": true,
+      "total_results": 50
+    },
+    {
+      "model": "e5",
+      "target_present": true,
+      "total_results": 50
+    }
+  ]
+}

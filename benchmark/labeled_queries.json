@@ -1,0 +1,251 @@
+[
+  {
+    "query_id": "q01",
+    "query": "What is the Claim-Check pattern in U1T02?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 6, "grade": 2 },
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 8, "grade": 2 },
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 12, "grade": 1 },
+      { "filename": "U1T02_Pipeline_README.txt", "chunk_index": 0, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q02",
+    "query": "Why does U1T02 use PostgreSQL instead of SQLite for job tracking?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 13, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q03",
+    "query": "What STS-B test Spearman score did unsupervised SimCSE achieve?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_Model_Card_Unsup.txt", "chunk_index": 2, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 31, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q04",
+    "query": "What are the baseline sanity check scores for raw BERT and SBERT-2019?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_SimCSE_README.txt", "chunk_index": 2, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 14, "grade": 2 },
+      { "filename": "U2T02_Supervised_Results_Jonav.txt", "chunk_index": 5, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q05",
+    "query": "What three embedding models are required in U3T01 Part 4?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U3T01.pdf", "chunk_index": 3, "grade": 2 },
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 1, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q06",
+    "query": "What happens to a document's chunks when it is deleted in U3T01?",
+    "type": "short",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U3T01.pdf", "chunk_index": 2, "grade": 2 },
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 7, "grade": 2 },
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 2, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q07",
+    "query": "How does the U1T02 pipeline handle worker crashes, corrupted files, and unsupported file formats without leaving jobs stuck?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 15, "grade": 2 },
+      { "filename": "U1T02_Document_Intelligence_Report.pdf", "chunk_index": 16, "grade": 2 },
+      { "filename": "U1T02_Pipeline_README.txt", "chunk_index": 5, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q08",
+    "query": "How does the temperature parameter tau affect the InfoNCE contrastive loss and gradient weighting on hard negatives in SimCSE?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 3, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 4, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q09",
+    "query": "Why did the same-dropout-mask unsupervised SimCSE ablation collapse compared to using two independent dropout masks?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 11, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 23, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 22, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q10",
+    "query": "What data and architectural limitations are documented in the Hugging Face model card for RusselKuAguilar/simcse-bert-uncased-unsup?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_Model_Card_Unsup.txt", "chunk_index": 4, "grade": 2 },
+      { "filename": "U2T02_Model_Card_Unsup.txt", "chunk_index": 1, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q11",
+    "query": "What bugs or inconsistencies were discovered during Bianca's CPU QA testing of the SimCSE repository regarding STS-B score scaling and inference MLP?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U2T02_CPU_QA_Checklist.txt", "chunk_index": 1, "grade": 2 },
+      { "filename": "U2T02_CPU_QA_Checklist.txt", "chunk_index": 2, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 12, "grade": 1 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 13, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q12",
+    "query": "What deliverables and report sections are mandatory for the U3T01 assignment, including the benchmark, agent comparison, and team member names?",
+    "type": "long",
+    "language": "en",
+    "relevant_chunks": [
+      { "filename": "U3T01.pdf", "chunk_index": 6, "grade": 1 },
+      { "filename": "U3T01.pdf", "chunk_index": 7, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q13",
+    "query": "¿Cuál es la estrategia de chunking declarada en U3T01?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 0, "grade": 2 },
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 1, "grade": 1 },
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 0, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q14",
+    "query": "¿Cuántos bytes ocupa cada vector en pgvector por chunk?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 5, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q15",
+    "query": "¿Qué puntajes obtuvo el SimCSE supervisado de Jonav en STS-B?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U2T02_Supervised_Results_Jonav.txt", "chunk_index": 0, "grade": 2 },
+      { "filename": "U2T02_Supervised_Results_Jonav.txt", "chunk_index": 5, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 10, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q16",
+    "query": "¿Por qué no se debe bajar sentence-transformers ni quitar kombu?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 1, "grade": 2 },
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 9, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q17",
+    "query": "¿Qué configuración de LLM y temperatura usa el agente RAG?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 0, "grade": 2 },
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 1, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q18",
+    "query": "¿Cómo se calcula la similitud en POST /api/v1/search?",
+    "type": "short",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 6, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q19",
+    "query": "¿Por qué se eligieron tres columnas vector(d) de dimensión fija en document_chunks en lugar de una tabla por modelo o halfvec?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 3, "grade": 1 },
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 4, "grade": 2 },
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 5, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q20",
+    "query": "¿Qué diferencia hay entre desactivar, reactivar y eliminar un documento en la base de datos y en los resultados de búsqueda?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 7, "grade": 2 },
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 2, "grade": 2 },
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 8, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q21",
+    "query": "¿Qué efecto tuvo incluir contradicciones como hard negatives en el entrenamiento supervisado de SimCSE entre las distintas semillas?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U2T02_Supervised_Results_Jonav.txt", "chunk_index": 3, "grade": 2 },
+      { "filename": "U2T02_Supervised_Results_Jonav.txt", "chunk_index": 4, "grade": 2 },
+      { "filename": "U2T02_SimCSE_Final_Report.pdf", "chunk_index": 24, "grade": 1 }
+    ]
+  },
+  {
+    "query_id": "q22",
+    "query": "¿En qué casos de la comparativa de Parte 7 el agente RAG aportó valor crítico frente a la búsqueda vectorial directa, especialmente en preguntas fuera del corpus?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 4, "grade": 1 },
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 14, "grade": 2 },
+      { "filename": "U3T01_Part7_Agent_Comparison.txt", "chunk_index": 15, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q23",
+    "query": "¿Cómo se repartió la propiedad de archivos y ramas entre los integrantes del equipo en AGENTS.md para evitar conflictos de merge?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_AGENTS_Guide.txt", "chunk_index": 3, "grade": 2 }
+    ]
+  },
+  {
+    "query_id": "q24",
+    "query": "¿Por qué los tres modelos de embeddings no procesan la misma cantidad de texto de un chunk de 200 palabras y por qué se mantuvo un único tamaño?",
+    "type": "long",
+    "language": "es",
+    "relevant_chunks": [
+      { "filename": "U3T01_Part1_2_Design.txt", "chunk_index": 2, "grade": 2 }
+    ]
+  }
+]

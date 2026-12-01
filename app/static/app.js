@@ -1,167 +1,160 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // DOM Elements
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-    const fileInfo = document.getElementById('fileInfo');
-    const fileNameDisplay = document.getElementById('fileNameDisplay');
-    const fileSizeDisplay = document.getElementById('fileSizeDisplay');
-    const btnRemoveFile = document.getElementById('btnRemoveFile');
-    const btnUpload = document.getElementById('btnUpload');
+    const API = '/api/v1';
+    const $ = (id) => document.getElementById(id);
 
-    const statusCard = document.getElementById('statusCard');
-    const jobStatusBadge = document.getElementById('jobStatusBadge');
-    const jobIdText = document.getElementById('jobIdText');
-    const progressBar = document.getElementById('progressBar');
-    const statusMessageText = document.getElementById('statusMessageText');
-    const timeElapsed = document.getElementById('timeElapsed');
-    const fileFormatBadge = document.getElementById('fileFormatBadge');
+    // --- Elements ---
+    const dropZone = $('dropZone');
+    const fileInput = $('fileInput');
+    const fileInfo = $('fileInfo');
+    const btnUpload = $('btnUpload');
+    const statusCard = $('statusCard');
+    const jobStatusBadge = $('jobStatusBadge');
+    const progressBar = $('progressBar');
+    const statusMessageText = $('statusMessageText');
+    const timeElapsed = $('timeElapsed');
+    const extractedTextarea = $('extractedTextarea');
+    const historyTableBody = $('historyTableBody');
 
-    const emptyResultState = document.getElementById('emptyResultState');
-    const metadataGrid = document.getElementById('metadataGrid');
-    const metaWords = document.getElementById('metaWords');
-    const metaLang = document.getElementById('metaLang');
-    const metaReadTime = document.getElementById('metaReadTime');
-    const metaParser = document.getElementById('metaParser');
-
-    const textContainer = document.getElementById('textContainer');
-    const extractedTextarea = document.getElementById('extractedTextarea');
-    const resultActions = document.getElementById('resultActions');
-    const btnCopyText = document.getElementById('btnCopyText');
-    const btnDownloadText = document.getElementById('btnDownloadText');
-
-    const btnRunBenchmark = document.getElementById('btnRunBenchmark');
-    const benchmarkContainer = document.getElementById('benchmarkContainer');
-    const benchmarkContent = document.getElementById('benchmarkContent');
-    const btnRefreshHistory = document.getElementById('btnRefreshHistory');
-    const historyTableBody = document.getElementById('historyTableBody');
+    const UPLOAD_LABEL = '<i class="fa-solid fa-feather-pointed"></i> Iniciar Procesamiento Asíncrono';
 
     let selectedFile = null;
     let currentJobId = null;
     let pollInterval = null;
+    let historyTimer = null;
     let startTime = null;
+    let modelsByKey = {};
 
-    // --- Drag & Drop Event Handlers ---
+    // --- Helpers ---
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    async function apiFetch(path, options = {}) {
+        const res = await fetch(`${API}${path}`, options);
+        let body = null;
+        try { body = await res.json(); } catch { body = null; }
+        if (!res.ok) {
+            let detail = body && body.detail;
+            if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join('; ');
+            throw new Error(detail || `HTTP ${res.status}`);
+        }
+        return body;
+    }
+
+    let toastTimer = null;
+    function showToast(message, kind = 'ok') {
+        const toast = $('toast');
+        toast.textContent = message;
+        toast.className = `toast toast-${kind}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+    }
+
+    function statusBadge(status) {
+        return `<span class="badge badge-${escapeHtml(status.toLowerCase())}">${escapeHtml(status)}</span>`;
+    }
+
+    function setBadge(el, status) {
+        el.className = `badge badge-${status.toLowerCase()}`;
+        el.textContent = status;
+    }
+
+    // --- Drag & drop ---
     dropZone.addEventListener('click', () => fileInput.click());
-
-    dropZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        dropZone.classList.add('dragover');
-    });
-
-    dropZone.addEventListener('dragleave', () => {
-        dropZone.classList.remove('dragover');
-    });
-
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
     dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
         dropZone.classList.remove('dragover');
-        if (e.dataTransfer.files.length > 0) {
-            handleFileSelect(e.dataTransfer.files[0]);
-        }
+        if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
     });
-
     fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            handleFileSelect(e.target.files[0]);
-        }
+        if (e.target.files.length > 0) handleFileSelect(e.target.files[0]);
     });
 
     function handleFileSelect(file) {
         selectedFile = file;
-        fileNameDisplay.textContent = file.name;
-        fileSizeDisplay.textContent = `(${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
-        
+        $('fileNameDisplay').textContent = file.name;
+        $('fileSizeDisplay').textContent = `(${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
         dropZone.querySelector('.drop-zone-content').classList.add('hidden');
         fileInfo.classList.remove('hidden');
         btnUpload.disabled = false;
     }
 
-    btnRemoveFile.addEventListener('click', (e) => {
-        e.stopPropagation();
+    function resetFileSelection() {
         selectedFile = null;
         fileInput.value = '';
         dropZone.querySelector('.drop-zone-content').classList.remove('hidden');
         fileInfo.classList.add('hidden');
         btnUpload.disabled = true;
+    }
+
+    $('btnRemoveFile').addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetFileSelection();
     });
 
-    // --- Upload & Processing Flow ---
+    // --- Upload ---
     btnUpload.addEventListener('click', async () => {
         if (!selectedFile) return;
-
         const formData = new FormData();
         formData.append('file', selectedFile);
 
         btnUpload.disabled = true;
         btnUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo...';
-
         try {
-            const response = await fetch('/api/v1/documents/upload', {
-                method: 'POST',
-                body: formData
-            });
-
-            if (!response.ok) {
-                const errData = await response.json();
-                throw new Error(errData.detail || 'Error en la subida del archivo');
-            }
-
-            const data = await response.json();
+            const data = await apiFetch('/documents/upload', { method: 'POST', body: formData });
             currentJobId = data.job_id;
-            
-            // Iniciar UI de seguimiento
             showStatusCard(data);
             startPollingStatus(currentJobId);
+            resetFileSelection();
             fetchJobHistory();
-
         } catch (err) {
-            alert(`Error: ${err.message}`);
-        } finally {
+            showToast(`Error al subir: ${err.message}`, 'error');
             btnUpload.disabled = false;
-            btnUpload.innerHTML = '<i class="fa-solid fa-bolt"></i> Procesar Documento';
+        } finally {
+            btnUpload.innerHTML = UPLOAD_LABEL;
         }
     });
 
-    function showStatusCard(data) {
+    function showStatusCard(job) {
         statusCard.classList.remove('hidden');
-        jobIdText.textContent = `ID: ${data.job_id}`;
-        fileFormatBadge.textContent = data.file_format.toUpperCase();
-        updateBadge(data.status);
-        progressBar.style.width = '10%';
-        statusMessageText.textContent = data.status_message;
-
-        emptyResultState.classList.remove('hidden');
-        metadataGrid.classList.add('hidden');
-        textContainer.classList.add('hidden');
-        resultActions.classList.add('hidden');
-        benchmarkContainer.classList.add('hidden');
-        btnRunBenchmark.classList.add('hidden');
-
+        $('jobIdText').textContent = `ID: ${job.job_id}`;
+        $('fileFormatBadge').textContent = (job.file_format || '-').toUpperCase();
+        $('chunkCountText').textContent = job.chunk_count ?? 0;
+        setBadge(jobStatusBadge, job.status);
+        progressBar.style.width = `${job.progress_percent ?? 5}%`;
+        statusMessageText.textContent = job.status_message || '';
+        hideResultPanel();
         startTime = Date.now();
+    }
+
+    function hideResultPanel() {
+        $('emptyResultState').classList.remove('hidden');
+        $('metadataGrid').classList.add('hidden');
+        $('textContainer').classList.add('hidden');
+        $('resultActions').classList.add('hidden');
     }
 
     function startPollingStatus(jobId) {
         if (pollInterval) clearInterval(pollInterval);
-
         pollInterval = setInterval(async () => {
             try {
-                const res = await fetch(`/api/v1/jobs/${jobId}`);
-                if (!res.ok) return;
-
-                const job = await res.json();
-                updateJobUI(job);
-
-                // Actualizar cronómetro
-                if (startTime) {
-                    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-                    timeElapsed.textContent = `${elapsed}s`;
-                }
+                const job = await apiFetch(`/jobs/${jobId}`);
+                setBadge(jobStatusBadge, job.status);
+                progressBar.style.width = `${job.progress_percent}%`;
+                statusMessageText.textContent = job.status_message;
+                $('chunkCountText').textContent = job.chunk_count;
+                if (startTime) timeElapsed.textContent = `${((Date.now() - startTime) / 1000).toFixed(1)}s`;
 
                 if (job.status === 'COMPLETED') {
                     clearInterval(pollInterval);
-                    if (job.processing_duration_sec) {
-                        timeElapsed.textContent = `${job.processing_duration_sec}s`;
-                    }
+                    if (job.processing_duration_sec) timeElapsed.textContent = `${job.processing_duration_sec}s`;
                     fetchJobResult(jobId);
                     fetchJobHistory();
                 } else if (job.status === 'FAILED') {
@@ -170,68 +163,39 @@ document.addEventListener('DOMContentLoaded', () => {
                     fetchJobHistory();
                 }
             } catch (e) {
-                console.error('Error durante polling:', e);
+                clearInterval(pollInterval);
+                statusMessageText.textContent = e.message;
             }
         }, 1000);
     }
 
-    function updateJobUI(job) {
-        updateBadge(job.status);
-        progressBar.style.width = `${job.progress_percent}%`;
-        statusMessageText.textContent = job.status_message;
-    }
-
-    function updateBadge(statusStr) {
-        jobStatusBadge.className = 'badge';
-        jobStatusBadge.textContent = statusStr;
-
-        if (statusStr === 'PENDING') jobStatusBadge.classList.add('badge-pending');
-        else if (statusStr === 'PROCESSING') jobStatusBadge.classList.add('badge-processing');
-        else if (statusStr === 'COMPLETED') jobStatusBadge.classList.add('badge-completed');
-        else if (statusStr === 'FAILED') jobStatusBadge.classList.add('badge-failed');
-    }
-
     async function fetchJobResult(jobId) {
         try {
-            const res = await fetch(`/api/v1/jobs/${jobId}/result`);
-            if (!res.ok) return;
+            const data = await apiFetch(`/jobs/${jobId}/result`);
+            $('emptyResultState').classList.add('hidden');
+            $('metadataGrid').classList.remove('hidden');
+            $('textContainer').classList.remove('hidden');
+            $('resultActions').classList.remove('hidden');
 
-            const data = await res.json();
-
-            // Ocultar estado vacío y mostrar resultados
-            emptyResultState.classList.add('hidden');
-            metadataGrid.classList.remove('hidden');
-            textContainer.classList.remove('hidden');
-            resultActions.classList.remove('hidden');
-
-            extractedTextarea.value = data.extracted_text || 'Sin contenido de texto detectado.';
-
+            extractedTextarea.value = data.extracted_text || data.error_message || 'Sin contenido de texto detectado.';
             const meta = data.extracted_metadata || {};
-            metaWords.textContent = meta.word_count || 0;
-            metaLang.textContent = (meta.detected_language || 'N/A').toUpperCase();
-            metaReadTime.textContent = `${meta.estimated_reading_time_min || 0} min`;
-            metaParser.textContent = meta.parser_used || 'General';
-
-            btnRunBenchmark.classList.remove('hidden');
-
+            $('metaWords').textContent = meta.word_count || 0;
+            $('metaLang').textContent = (meta.detected_language || 'N/A').toUpperCase();
+            $('metaReadTime').textContent = `${meta.estimated_reading_time_min || 0} min`;
+            $('metaChunks').textContent = data.chunk_count ?? 0;
         } catch (e) {
-            console.error('Error obteniendo resultado:', e);
+            console.warn('Resultado no disponible:', e.message);
         }
     }
 
-    // --- Actions: Copy & Download ---
-    btnCopyText.addEventListener('click', () => {
-        extractedTextarea.select();
+    $('btnCopyText').addEventListener('click', () => {
         navigator.clipboard.writeText(extractedTextarea.value);
-        btnCopyText.innerHTML = '<i class="fa-solid fa-check"></i> ¡Copiado!';
-        setTimeout(() => {
-            btnCopyText.innerHTML = '<i class="fa-solid fa-copy"></i> Copiar';
-        }, 2000);
+        $('btnCopyText').innerHTML = '<i class="fa-solid fa-check"></i> ¡Copiado!';
+        setTimeout(() => { $('btnCopyText').innerHTML = '<i class="fa-solid fa-copy"></i> Copiar'; }, 2000);
     });
 
-    btnDownloadText.addEventListener('click', () => {
-        const text = extractedTextarea.value;
-        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    $('btnDownloadText').addEventListener('click', () => {
+        const blob = new Blob([extractedTextarea.value], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -240,95 +204,241 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
     });
 
-    // --- Benchmark Runner ---
-    btnRunBenchmark.addEventListener('click', async () => {
-        if (!currentJobId) return;
-
-        btnRunBenchmark.disabled = true;
-        btnRunBenchmark.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Evaluando Parseadores...';
-
-        try {
-            const res = await fetch(`/api/v1/jobs/${currentJobId}/benchmark`);
-            if (!res.ok) throw new Error('Error ejecutando benchmark');
-
-            const benchData = await res.json();
-            renderBenchmarkResults(benchData);
-
-        } catch (e) {
-            alert(`Benchmark Error: ${e.message}`);
-        } finally {
-            btnRunBenchmark.disabled = false;
-            btnRunBenchmark.innerHTML = '<i class="fa-solid fa-stopwatch"></i> Ejecutar Benchmark de Parseadores';
-        }
-    });
-
-    function renderBenchmarkResults(benchData) {
-        benchmarkContainer.classList.remove('hidden');
-        benchmarkContent.innerHTML = '';
-
-        benchData.results.forEach(res => {
-            const div = document.createElement('div');
-            div.className = 'bench-item';
-            div.innerHTML = `
-                <div>
-                    <strong>${res.parser_name}</strong>
-                    <div style="font-size:0.75rem; color:var(--text-muted);">${res.notes}</div>
-                </div>
-                <div style="text-align:right;">
-                    <span style="font-weight:700; color:var(--accent-cyan);">${res.extraction_time_sec}s</span>
-                    <div style="font-size:0.75rem;">${res.words_extracted} palabras</div>
-                </div>
-            `;
-            benchmarkContent.appendChild(div);
-        });
-    }
-
-    // --- History Table Loading ---
+    // --- Documents table + lifecycle ---
     async function fetchJobHistory() {
         try {
-            const res = await fetch('/api/v1/jobs?limit=15');
-            if (!res.ok) return;
-
-            const data = await res.json();
+            const data = await apiFetch('/jobs?limit=100');
             renderHistoryTable(data.jobs);
+            $('historyFooter').textContent =
+                `${data.total} documento(s) · ${data.jobs.filter((j) => j.is_active).length} activo(s) en esta vista`;
+
+            // Keep refreshing while something is still being processed.
+            clearTimeout(historyTimer);
+            if (data.jobs.some((j) => j.status === 'PENDING' || j.status === 'PROCESSING')) {
+                historyTimer = setTimeout(fetchJobHistory, 2500);
+            }
         } catch (e) {
-            console.error('Error cargando historial:', e);
+            historyTableBody.innerHTML =
+                `<tr><td colspan="8" class="text-center">No se pudo cargar la lista: ${escapeHtml(e.message)}</td></tr>`;
         }
     }
 
     function renderHistoryTable(jobs) {
         if (jobs.length === 0) {
-            historyTableBody.innerHTML = '<tr><td colspan="8" class="text-center">No hay trabajos registrados.</td></tr>';
+            historyTableBody.innerHTML = '<tr><td colspan="8" class="text-center">No hay documentos registrados.</td></tr>';
+            return;
+        }
+        historyTableBody.innerHTML = jobs.map((j) => {
+            const id = escapeHtml(j.job_id);
+            const activeBadge = j.is_active
+                ? '<span class="badge badge-active">Activo</span>'
+                : '<span class="badge badge-inactive">Inactivo</span>';
+            const toggle = j.is_active
+                ? `<button class="btn-row" data-action="deactivate" data-id="${id}"><i class="fa-solid fa-eye-slash"></i> Desactivar</button>`
+                : `<button class="btn-row" data-action="activate" data-id="${id}"><i class="fa-solid fa-eye"></i> Reactivar</button>`;
+            return `
+            <tr class="${j.is_active ? '' : 'row-inactive'}">
+                <td>
+                    <strong>${escapeHtml(j.filename)}</strong>
+                    <div class="job-id-small">${id.substring(0, 8)}… · ${escapeHtml(j.file_format.toUpperCase())}</div>
+                </td>
+                <td>${statusBadge(j.status)}</td>
+                <td>
+                    <div class="mini-progress"><div style="width:${Number(j.progress_percent) || 0}%"></div></div>
+                    <span class="mini-progress-label">${Number(j.progress_percent) || 0}%</span>
+                </td>
+                <td class="mono">${Number(j.chunk_count) || 0}</td>
+                <td>${activeBadge}</td>
+                <td class="mono">${(j.file_size_bytes / 1024).toFixed(1)} KB</td>
+                <td>${escapeHtml(new Date(j.created_at + (j.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString())}</td>
+                <td class="col-actions">
+                    <button class="btn-row" data-action="view" data-id="${id}"><i class="fa-solid fa-file-lines"></i> Ver</button>
+                    ${toggle}
+                    <button class="btn-row btn-danger" data-action="delete" data-id="${id}" data-name="${escapeHtml(j.filename)}"><i class="fa-solid fa-trash"></i> Eliminar</button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    historyTableBody.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id, name } = btn.dataset;
+
+        if (action === 'view') {
+            currentJobId = id;
+            try {
+                const job = await apiFetch(`/jobs/${id}`);
+                showStatusCard(job);
+                if (job.status === 'PENDING' || job.status === 'PROCESSING') startPollingStatus(id);
+                else fetchJobResult(id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
             return;
         }
 
-        historyTableBody.innerHTML = jobs.map(j => `
-            <tr>
-                <td style="font-family:monospace; font-size:0.8rem;">${j.job_id.substring(0, 8)}...</td>
-                <td><strong>${j.filename}</strong></td>
-                <td><span class="badge" style="background:rgba(255,255,255,0.08);">${j.file_format.toUpperCase()}</span></td>
-                <td>${(j.file_size_bytes / 1024).toFixed(1)} KB</td>
-                <td><span class="badge badge-${j.status.toLowerCase()}">${j.status}</span></td>
-                <td>${j.processing_duration_sec ? j.processing_duration_sec + 's' : '-'}</td>
-                <td>${new Date(j.created_at).toLocaleTimeString()}</td>
-                <td>
-                    <button onclick="inspectJob('${j.job_id}')" class="btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.75rem;">
-                        <i class="fa-solid fa-eye"></i> Ver
-                    </button>
-                </td>
-            </tr>
-        `).join('');
+        if (action === 'delete') {
+            const ok = window.confirm(
+                `¿Eliminar "${name}"?\n\nSe borrarán el documento, todos sus chunks, sus embeddings (3 modelos) y el archivo en storage. Esta acción no se puede deshacer.`
+            );
+            if (!ok) return;
+        }
+
+        btn.disabled = true;
+        try {
+            const result = action === 'delete'
+                ? await apiFetch(`/documents/${id}`, { method: 'DELETE' })
+                : await apiFetch(`/documents/${id}/${action}`, { method: 'PATCH' });
+            showToast(result.message, 'ok');
+            if (action === 'delete' && currentJobId === id) {
+                statusCard.classList.add('hidden');
+                hideResultPanel();
+                currentJobId = null;
+            }
+            fetchJobHistory();
+        } catch (err) {
+            showToast(`Error: ${err.message}`, 'error');
+            btn.disabled = false;
+        }
+    });
+
+    $('btnRefreshHistory').addEventListener('click', fetchJobHistory);
+
+    // --- Models ---
+    async function loadModels() {
+        try {
+            const models = await apiFetch('/models');
+            modelsByKey = Object.fromEntries(models.map((m) => [m.key, m]));
+            const options = models.map((m) =>
+                `<option value="${escapeHtml(m.key)}">${escapeHtml(m.key)} · ${escapeHtml(m.dimension)}d</option>`
+            ).join('');
+            $('searchModel').innerHTML = options;
+            $('agentModel').insertAdjacentHTML('beforeend', options);
+            if (modelsByKey.e5) $('searchModel').value = 'e5';
+            renderModelInfo();
+        } catch (e) {
+            $('modelInfo').textContent = `No se pudieron cargar los modelos: ${e.message}`;
+        }
     }
 
-    window.inspectJob = (jobId) => {
-        currentJobId = jobId;
-        startPollingStatus(jobId);
-        fetchJobResult(jobId);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
+    function renderModelInfo() {
+        const m = modelsByKey[$('searchModel').value];
+        if (!m) return;
+        $('modelInfo').innerHTML =
+            `<code>${escapeHtml(m.repo_id)}</code> · columna <code>${escapeHtml(m.column_name)}</code> · ` +
+            `${m.is_asymmetric ? 'asimétrico (query:/passage:)' : 'simétrico'} — ${escapeHtml(m.description)}`;
+    }
+    $('searchModel').addEventListener('change', renderModelInfo);
 
-    btnRefreshHistory.addEventListener('click', fetchJobHistory);
+    // --- Semantic search ---
+    $('searchForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const query = $('searchQuery').value.trim();
+        if (!query) return;
+        const model = $('searchModel').value;
+        const topK = Math.min(50, Math.max(1, parseInt($('searchTopK').value, 10) || 5));
 
-    // Cargar historial al iniciar
+        const btn = $('btnSearch');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Buscando…';
+        $('searchResults').innerHTML = '';
+        const started = performance.now();
+        try {
+            const data = await apiFetch('/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query, model, top_k: topK }),
+            });
+            const ms = Math.round(performance.now() - started);
+            const meta = $('searchMeta');
+            meta.classList.remove('hidden');
+            meta.innerHTML =
+                `<strong>${data.total_results}</strong> resultado(s) con <code>${escapeHtml(data.model_repo_id)}</code> en ${ms} ms`;
+            renderSearchResults(data.results);
+        } catch (err) {
+            $('searchMeta').classList.add('hidden');
+            $('searchResults').innerHTML = `<div class="empty-inline error">${escapeHtml(err.message)}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Buscar';
+        }
+    });
+
+    function renderSearchResults(results) {
+        if (results.length === 0) {
+            $('searchResults').innerHTML =
+                '<div class="empty-inline">Sin resultados. ¿Hay documentos activos y COMPLETED?</div>';
+            return;
+        }
+        $('searchResults').innerHTML = results.map((r, i) => `
+            <article class="result-card">
+                <header>
+                    <span class="rank">#${i + 1}</span>
+                    <span class="result-source"><i class="fa-solid fa-file-lines"></i> ${escapeHtml(r.filename)}</span>
+                    <span class="chunk-pill">chunk ${Number(r.chunk_index)}</span>
+                    <span class="score" title="similitud coseno">${Number(r.similarity_score).toFixed(4)}</span>
+                </header>
+                <div class="score-bar"><div style="width:${Math.max(0, Math.min(1, r.similarity_score)) * 100}%"></div></div>
+                <p class="result-content">${escapeHtml(r.content)}</p>
+            </article>`).join('');
+    }
+
+    // --- RAG agent ---
+    $('agentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const question = $('agentQuestion').value.trim();
+        if (!question) return;
+        const payload = { question };
+        if ($('agentModel').value) payload.model = $('agentModel').value;
+
+        const btn = $('btnAsk');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pensando…';
+        const out = $('agentOutput');
+        try {
+            const data = await apiFetch('/agent/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            out.classList.remove('hidden');
+            $('agentModels').textContent = `LLM: ${data.llm_model} · búsqueda: ${data.search_model}`;
+            $('agentAnswer').innerHTML = formatAnswer(data.answer);
+
+            $('agentCitations').innerHTML = data.citations.length
+                ? data.citations.map((c) =>
+                    `<li><i class="fa-solid fa-file-lines"></i> ${escapeHtml(c.filename)} <span class="chunk-pill">chunk ${Number(c.chunk_index)}</span></li>`
+                ).join('')
+                : '<li class="muted">Sin citas (respuesta directa o sin evidencia en el corpus).</li>';
+
+            $('agentTrace').innerHTML = data.tool_calls.length
+                ? data.tool_calls.map((t) =>
+                    `<li><code>${escapeHtml(t.tool_name)}</code>(query="${escapeHtml(t.query)}", top_k=${Number(t.top_k)}) → ${Number(t.results_count)} chunk(s)</li>`
+                ).join('')
+                : '<li class="muted">El agente respondió sin llamar herramientas.</li>';
+        } catch (err) {
+            out.classList.remove('hidden');
+            $('agentModels').textContent = '';
+            $('agentAnswer').innerHTML = `<div class="empty-inline error">${escapeHtml(err.message)}</div>`;
+            $('agentCitations').innerHTML = '';
+            $('agentTrace').innerHTML = '';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Preguntar';
+        }
+    });
+
+    // Escape first, then highlight [file, chunk #n] citations and keep line breaks.
+    function formatAnswer(answer) {
+        return escapeHtml(answer)
+            .replace(/\[([^\[\]]+?),\s*chunk\s*#\s*(\d+)\]/gi, '<span class="cite">[$1, chunk #$2]</span>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\n/g, '<br>');
+    }
+
+    // --- Init ---
+    loadModels();
     fetchJobHistory();
 });

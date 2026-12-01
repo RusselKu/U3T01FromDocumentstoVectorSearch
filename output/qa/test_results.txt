@@ -1,0 +1,60 @@
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.3.4, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: .pytest_cache
+rootdir: /app
+plugins: anyio-4.16.0
+collecting ... collected 33 items
+
+tests/test_agent_loop.py::test_agent_answers_without_calling_tool PASSED [  3%]
+tests/test_agent_loop.py::test_agent_single_tool_call_and_citations PASSED [  6%]
+tests/test_agent_loop.py::test_agent_multi_step_tool_calling_and_deduplicated_citations PASSED [  9%]
+tests/test_agent_loop.py::test_agent_respects_max_tool_calls_budget PASSED [ 12%]
+tests/test_agent_loop.py::test_agent_respects_max_tool_calls_with_parallel_batch PASSED [ 15%]
+tests/test_agent_loop.py::test_agent_ignores_hallucinated_citations PASSED [ 18%]
+tests/test_agent_loop.py::test_agent_clamps_top_k_to_configured_default PASSED [ 21%]
+tests/test_agent_loop.py::test_agent_matches_basename_and_fullwidth_bracket_citations PASSED [ 24%]
+tests/test_agent_loop.py::test_agent_endpoint_returns_503_when_api_key_missing PASSED [ 27%]
+tests/test_agent_loop.py::test_agent_endpoint_returns_200_with_valid_schema PASSED [ 30%]
+tests/test_chunker.py::test_chunk_text_empty_and_whitespace PASSED       [ 33%]
+tests/test_chunker.py::test_chunk_text_shorter_than_window PASSED        [ 36%]
+tests/test_chunker.py::test_chunk_text_overlapping_windows PASSED        [ 39%]
+tests/test_chunker.py::test_chunk_text_invalid_params PASSED             [ 42%]
+tests/test_embedder_prefixes.py::test_model_specs_dimensions_and_columns PASSED [ 45%]
+tests/test_embedder_prefixes.py::test_symmetric_models_never_add_prefix PASSED [ 48%]
+tests/test_embedder_prefixes.py::test_e5_correct_prefixes PASSED         [ 51%]
+tests/test_embedder_prefixes.py::test_e5_wrong_configurations_for_benchmark PASSED [ 54%]
+tests/test_lifecycle_and_search.py::test_search_ranks_by_cosine_similarity_for_each_model[u2t02] PASSED [ 57%]
+tests/test_lifecycle_and_search.py::test_search_ranks_by_cosine_similarity_for_each_model[symmetric] PASSED [ 60%]
+tests/test_lifecycle_and_search.py::test_search_ranks_by_cosine_similarity_for_each_model[e5] PASSED [ 63%]
+tests/test_lifecycle_and_search.py::test_search_only_returns_completed_documents PASSED [ 66%]
+tests/test_lifecycle_and_search.py::test_search_respects_top_k PASSED    [ 69%]
+tests/test_lifecycle_and_search.py::test_execute_vector_search_is_shared_with_agent PASSED [ 72%]
+tests/test_lifecycle_and_search.py::test_deactivated_document_is_excluded_but_vectors_are_kept PASSED [ 75%]
+tests/test_lifecycle_and_search.py::test_reactivated_document_returns_without_reprocessing PASSED [ 78%]
+tests/test_lifecycle_and_search.py::test_delete_removes_job_chunks_embeddings_and_files PASSED [ 81%]
+tests/test_lifecycle_and_search.py::test_delete_tolerates_missing_files PASSED [ 84%]
+tests/test_lifecycle_and_search.py::test_lifecycle_is_idempotent PASSED  [ 87%]
+tests/test_lifecycle_and_search.py::test_lifecycle_unknown_document_returns_404[patch-/api/v1/documents/{id}/deactivate] PASSED [ 90%]
+tests/test_lifecycle_and_search.py::test_lifecycle_unknown_document_returns_404[patch-/api/v1/documents/{id}/activate] PASSED [ 93%]
+tests/test_lifecycle_and_search.py::test_lifecycle_unknown_document_returns_404[delete-/api/v1/documents/{id}] PASSED [ 96%]
+tests/test_requirements_pinned.py::test_all_requirements_are_pinned PASSED [100%]
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.11/site-packages/starlette/testclient.py:40
+  /usr/local/lib/python3.11/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+<frozen importlib._bootstrap>:241
+<frozen importlib._bootstrap>:241
+  <frozen importlib._bootstrap>:241: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:241
+<frozen importlib._bootstrap>:241
+  <frozen importlib._bootstrap>:241: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:241
+  <frozen importlib._bootstrap>:241: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 33 passed, 6 warnings in 2.02s ========================

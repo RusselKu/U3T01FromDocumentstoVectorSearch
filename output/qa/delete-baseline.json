@@ -1,0 +1,14 @@
+{
+  "job_id": "26286bb0-f7e6-40fb-9810-80f36f2c55fe",
+  "filename": "QA_JONA_DISPOSABLE.txt",
+  "is_active": true,
+  "status": "COMPLETED",
+  "chunk_count": 1,
+  "completed_at": "2026-12-01 00:59:11.716793",
+  "started_at": "2026-12-01 00:59:11.599441",
+  "processing_duration_sec": 0.119,
+  "vector_hashes": {
+    "159": "9f5929275ce3fa84bafe17f578c0f77e9451962d6127d55d2d9fb48805d0dd59"
+  },
+  "storage_path": "/app/storage/uploads/26286bb0-f7e6-40fb-9810-80f36f2c55fe.txt"
+}

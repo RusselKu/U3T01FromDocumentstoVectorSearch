@@ -1,0 +1,26 @@
+{
+  "base_commit": "a03219e86d2901cac729b7e6ce2b4bf18ba3d390",
+  "queries": 24,
+  "positive_judgments": 57,
+  "unique_labeled_chunks": 52,
+  "catalog_chunks": 125,
+  "documents": 12,
+  "by_language": {
+    "en": 12,
+    "es": 12
+  },
+  "by_type": {
+    "short": 12,
+    "long": 12
+  },
+  "csv_rows": 145,
+  "metric_checks": "PASS",
+  "aggregate_checks": "PASS",
+  "secret_pattern_findings_paths_only": [],
+  "sha256": {
+    "benchmark/labeled_queries.json": "4c752509cafc6cabe4da13b4947f1dfecc0e842b9bdf3d800449c53c4f9323e0",
+    "benchmark/corpus_chunks.json": "979d2dafe49e74405991a00773c9a8128dfe619b21c42ccc5d81e9650215fe1c",
+    "benchmark/results/benchmark_table.csv": "cc334f692d848c951cbb73ae7294ed9950c7ca08462a9179ef33cbb6bef09e5d"
+  },
+  "report_system_prompt_matches_code": true
+}
