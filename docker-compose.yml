@@ -14,9 +14,10 @@ services:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-vector_search}"]
-      interval: 5s
+      interval: 20s
       timeout: 5s
       retries: 10
+      start_period: 10s
 
   redis:
     image: redis:7.2-alpine
@@ -28,9 +29,10 @@ services:
       - redis_data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
-      interval: 5s
+      interval: 20s
       timeout: 5s
       retries: 5
+      start_period: 5s
 
   api:
     image: u3t01-app:latest
@@ -50,6 +52,13 @@ services:
       - CELERY_RESULT_BACKEND=redis://redis:6379/1
       - STORAGE_DIR=/app/storage
       - HF_HOME=/root/.cache/huggingface
+      - OMP_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - MKL_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - OPENBLAS_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - NUMEXPR_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - OMP_THREAD_LIMIT=${EMBEDDING_NUM_THREADS:-2}
+      - OMP_WAIT_POLICY=PASSIVE
+      - TOKENIZERS_PARALLELISM=false
     volumes:
       - ./storage:/app/storage
       - ./app:/app/app
@@ -67,7 +76,7 @@ services:
       dockerfile: Dockerfile
     container_name: u3t01_worker
     restart: unless-stopped
-    command: celery -A app.tasks.celery_app worker --loglevel=info -c 1
+    command: celery -A app.tasks.celery_app worker --loglevel=info -c 1 --without-gossip --without-mingle
     env_file:
       - path: .env
         required: false
@@ -77,6 +86,13 @@ services:
       - CELERY_RESULT_BACKEND=redis://redis:6379/1
       - STORAGE_DIR=/app/storage
       - HF_HOME=/root/.cache/huggingface
+      - OMP_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - MKL_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - OPENBLAS_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - NUMEXPR_NUM_THREADS=${EMBEDDING_NUM_THREADS:-2}
+      - OMP_THREAD_LIMIT=${EMBEDDING_NUM_THREADS:-2}
+      - OMP_WAIT_POLICY=PASSIVE
+      - TOKENIZERS_PARALLELISM=false
     volumes:
       - ./storage:/app/storage
       - ./app:/app/app

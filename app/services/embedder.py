@@ -1,7 +1,8 @@
 import enum
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Dict, List, Literal, Sequence
+from typing import Dict, List, Literal, Sequence, Tuple
 
 from app.config import settings
 
@@ -89,11 +90,31 @@ class EmbeddingService:
     """
     Thread-safe lazy loader for the three embedding models.
     Models are loaded once per process and kept in memory to avoid repeated disk/Hub I/O.
+    Configures bounded CPU threads, runs under `torch.inference_mode()`, and caches
+    recent query embeddings (exact float32 vectors) to eliminate redundant CPU spikes.
     """
 
     def __init__(self) -> None:
         self._models: Dict[EmbeddingModelKey, object] = {}
         self._lock = threading.Lock()
+        self._threads_configured = False
+        self._query_cache: "OrderedDict[Tuple[EmbeddingModelKey, E5Mode, str], Tuple[float, ...]]" = (
+            OrderedDict()
+        )
+        self._cache_lock = threading.Lock()
+
+    def _configure_cpu_threads(self) -> None:
+        if self._threads_configured:
+            return
+        if settings.EMBEDDING_DEVICE == "cpu" and settings.EMBEDDING_NUM_THREADS > 0:
+            import torch
+
+            torch.set_num_threads(settings.EMBEDDING_NUM_THREADS)
+        self._threads_configured = True
+
+    def clear_query_cache(self) -> None:
+        with self._cache_lock:
+            self._query_cache.clear()
 
     def get_model(self, model_key: EmbeddingModelKey):
         if model_key in self._models:
@@ -103,6 +124,7 @@ class EmbeddingService:
             if model_key in self._models:
                 return self._models[model_key]
 
+            self._configure_cpu_threads()
             from sentence_transformers import SentenceTransformer
 
             spec = MODEL_SPECS[model_key]
@@ -127,12 +149,7 @@ class EmbeddingService:
             for t in texts
         ]
         model = self.get_model(model_key)
-        vectors = model.encode(
-            formatted,
-            batch_size=settings.EMBEDDING_BATCH_SIZE,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-        )
+        vectors = self._encode_inference(model, formatted, batch_size=settings.EMBEDDING_BATCH_SIZE)
         return [vec.tolist() for vec in vectors]
 
     def embed_query(
@@ -142,14 +159,48 @@ class EmbeddingService:
         e5_mode: E5Mode = E5Mode.CORRECT,
     ) -> List[float]:
         formatted = format_text_for_model(query, model_key=model_key, role="query", e5_mode=e5_mode)
+        cache_key = (model_key, e5_mode, formatted)
+        max_entries = settings.EMBEDDING_QUERY_CACHE_SIZE
+
+        if max_entries > 0:
+            with self._cache_lock:
+                cached = self._query_cache.get(cache_key)
+                if cached is not None:
+                    self._query_cache.move_to_end(cache_key)
+                    return list(cached)
+
         model = self.get_model(model_key)
-        vector = model.encode(
-            [formatted],
-            batch_size=1,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-        )[0]
-        return vector.tolist()
+        vector = self._encode_inference(model, [formatted], batch_size=1)[0]
+        result = vector.tolist()
+
+        if max_entries > 0:
+            with self._cache_lock:
+                self._query_cache[cache_key] = tuple(result)
+                self._query_cache.move_to_end(cache_key)
+                while len(self._query_cache) > max_entries:
+                    self._query_cache.popitem(last=False)
+
+        return result
+
+    @staticmethod
+    def _encode_inference(model, texts: Sequence[str], batch_size: int):
+        try:
+            import torch
+        except ImportError:
+            return model.encode(
+                texts,
+                batch_size=batch_size,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+
+        with torch.inference_mode():
+            return model.encode(
+                texts,
+                batch_size=batch_size,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
 
     def embed_passages_all_models(
         self,

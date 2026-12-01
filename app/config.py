@@ -42,7 +42,9 @@ class Settings(BaseSettings):
         "intfloat/multilingual-e5-base",
     )
     EMBEDDING_DEVICE: str = os.getenv("EMBEDDING_DEVICE", "cpu")
-    EMBEDDING_BATCH_SIZE: int = int(os.getenv("EMBEDDING_BATCH_SIZE", 32))
+    EMBEDDING_BATCH_SIZE: int = int(os.getenv("EMBEDDING_BATCH_SIZE", 16))
+    EMBEDDING_NUM_THREADS: int = int(os.getenv("EMBEDDING_NUM_THREADS", 2))
+    EMBEDDING_QUERY_CACHE_SIZE: int = int(os.getenv("EMBEDDING_QUERY_CACHE_SIZE", 256))
     HF_TOKEN: str = os.getenv("HF_TOKEN", "")
 
     # RAG Agent (Part 7 - OpenAI-compatible API with tool calling)

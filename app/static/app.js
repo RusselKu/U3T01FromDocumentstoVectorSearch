@@ -144,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function startPollingStatus(jobId) {
         if (pollInterval) clearInterval(pollInterval);
         pollInterval = setInterval(async () => {
+            if (document.hidden) return;
             try {
                 const job = await apiFetch(`/jobs/${jobId}`);
                 setBadge(jobStatusBadge, job.status);
@@ -215,7 +216,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // Keep refreshing while something is still being processed.
             clearTimeout(historyTimer);
             if (data.jobs.some((j) => j.status === 'PENDING' || j.status === 'PROCESSING')) {
-                historyTimer = setTimeout(fetchJobHistory, 2500);
+                historyTimer = setTimeout(() => {
+                    if (!document.hidden) fetchJobHistory();
+                }, 3000);
             }
         } catch (e) {
             historyTableBody.innerHTML =
@@ -437,6 +440,10 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
             .replace(/\n/g, '<br>');
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) fetchJobHistory();
+    });
 
     // --- Init ---
     loadModels();
