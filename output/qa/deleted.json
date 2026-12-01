@@ -1,0 +1,9 @@
+{
+  "deleted_job_id": "26286bb0-f7e6-40fb-9810-80f36f2c55fe",
+  "job_status": 404,
+  "remaining_target_chunks": 0,
+  "source_file_exists": false,
+  "extracted_file_exists": false,
+  "corpus_chunks": 125,
+  "corpus_vectors": 375
+}

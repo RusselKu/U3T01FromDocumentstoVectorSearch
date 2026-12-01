@@ -1,0 +1,196 @@
+Pager usage is off.
+=== PostgreSQL / pgvector versions ===
+                                                      postgresql_version                                                      | pgvector_version
+------------------------------------------------------------------------------------------------------------------------------+------------------
+ PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit | 0.8.7
+(1 row)
+
+=== Document, chunk and vector counts ===
+ total_documents | completed_documents | active_documents | active_completed_documents
+-----------------+---------------------+------------------+----------------------------
+              12 |                  12 |               12 |                         12
+(1 row)
+
+ total_chunks | u2t02_vectors | symmetric_vectors | e5_vectors | total_stored_model_vectors
+--------------+---------------+-------------------+------------+----------------------------
+          125 |           125 |               125 |        125 |                        375
+(1 row)
+
+  status   | is_active | chunks | u2t02_vectors | symmetric_vectors | e5_vectors
+-----------+-----------+--------+---------------+-------------------+------------
+ COMPLETED | t         |    125 |           125 |               125 |        125
+(1 row)
+
+=== document_chunks and index storage ===
+ heap_size | all_indexes_size | total_relation_size | heap_bytes | all_indexes_bytes | total_relation_bytes
+-----------+------------------+---------------------+------------+-------------------+----------------------
+ 232 kB    | 64 kB            | 1376 kB             |     237568 |             65536 |              1409024
+(1 row)
+
+           indexname            | index_size | index_bytes |                                                   indexdef
+--------------------------------+------------+-------------+--------------------------------------------------------------------------------------------------------------
+ uq_document_chunk_index        | 32 kB      |       32768 | CREATE UNIQUE INDEX uq_document_chunk_index ON public.document_chunks USING btree (document_id, chunk_index)
+ document_chunks_pkey           | 16 kB      |       16384 | CREATE UNIQUE INDEX document_chunks_pkey ON public.document_chunks USING btree (id)
+ ix_document_chunks_document_id | 16 kB      |       16384 | CREATE INDEX ix_document_chunks_document_id ON public.document_chunks USING btree (document_id)
+(3 rows)
+
+           indexname            | index_type | is_vector_index
+--------------------------------+------------+-----------------
+ document_chunks_pkey           | btree      | f
+ ix_document_chunks_document_id | btree      | f
+ uq_document_chunk_index        | btree      | f
+(3 rows)
+
+=== Exact E5 cosine search (no lifecycle join) ===
+                                                                       QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=34.52..34.53 rows=5 width=53) (actual time=0.591..0.592 rows=5 loops=1)
+   Buffers: shared hit=792
+   CTE query_vector
+     ->  Limit  (cost=0.14..0.61 rows=1 width=22) (actual time=0.010..0.011 rows=1 loops=1)
+           Buffers: shared hit=10
+           ->  Index Scan using document_chunks_pkey on document_chunks  (cost=0.14..58.68 rows=125 width=22) (actual time=0.010..0.010 rows=1 loops=1)
+                 Filter: (emb_e5 IS NOT NULL)
+                 Buffers: shared hit=10
+   ->  Sort  (cost=33.91..34.22 rows=125 width=53) (actual time=0.590..0.590 rows=5 loops=1)
+         Sort Key: ((dc.emb_e5 <=> query_vector.vec))
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=792
+         ->  Nested Loop  (cost=0.00..31.83 rows=125 width=53) (actual time=0.024..0.564 rows=125 loops=1)
+               Buffers: shared hit=789
+               ->  CTE Scan on query_vector  (cost=0.00..0.02 rows=1 width=32) (actual time=0.011..0.012 rows=1 loops=1)
+                     Buffers: shared hit=10
+               ->  Seq Scan on document_chunks dc  (cost=0.00..30.25 rows=125 width=63) (actual time=0.001..0.034 rows=125 loops=1)
+                     Filter: (emb_e5 IS NOT NULL)
+                     Buffers: shared hit=29
+ Planning:
+   Buffers: shared hit=15
+ Planning Time: 0.065 ms
+ Execution Time: 0.619 ms
+(23 rows)
+
+=== Same exact E5 cosine search, active and COMPLETED only ===
+                                                                       QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=37.26..37.27 rows=5 width=53) (actual time=0.532..0.533 rows=5 loops=1)
+   Buffers: shared hit=783
+   CTE query_vector
+     ->  Limit  (cost=0.14..0.61 rows=1 width=22) (actual time=0.007..0.008 rows=1 loops=1)
+           Buffers: shared hit=2
+           ->  Index Scan using document_chunks_pkey on document_chunks  (cost=0.14..58.68 rows=125 width=22) (actual time=0.007..0.007 rows=1 loops=1)
+                 Filter: (emb_e5 IS NOT NULL)
+                 Buffers: shared hit=2
+   ->  Sort  (cost=36.65..36.96 rows=125 width=53) (actual time=0.531..0.532 rows=5 loops=1)
+         Sort Key: ((dc.emb_e5 <=> query_vector.vec))
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=783
+         ->  Nested Loop  (cost=2.30..34.57 rows=125 width=53) (actual time=0.052..0.511 rows=125 loops=1)
+               Buffers: shared hit=783
+               ->  CTE Scan on query_vector  (cost=0.00..0.02 rows=1 width=32) (actual time=0.009..0.009 rows=1 loops=1)
+                     Buffers: shared hit=2
+               ->  Hash Join  (cost=2.30..32.99 rows=125 width=63) (actual time=0.026..0.079 rows=125 loops=1)
+                     Hash Cond: ((dc.document_id)::text = (dj.id)::text)
+                     Buffers: shared hit=31
+                     ->  Seq Scan on document_chunks dc  (cost=0.00..30.25 rows=125 width=63) (actual time=0.003..0.036 rows=125 loops=1)
+                           Filter: (emb_e5 IS NOT NULL)
+                           Buffers: shared hit=29
+                     ->  Hash  (cost=2.15..2.15 rows=12 width=37) (actual time=0.011..0.011 rows=12 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=2
+                           ->  Seq Scan on document_jobs dj  (cost=0.00..2.15 rows=12 width=37) (actual time=0.003..0.007 rows=12 loops=1)
+                                 Filter: (is_active AND (status = 'COMPLETED'::jobstatus))
+                                 Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.256 ms
+ Execution Time: 0.562 ms
+(32 rows)
+
+=== Plan interpretation ===
+Execution Time is wall-clock time for the executed plan, in milliseconds.
+Buffers report shared/local/temp block reads, hits, dirtied and written.
+Look for Seq Scan vs Index Scan/Bitmap Index Scan and vector index access.
+Because no approximate HNSW/IVFFlat indexes exist now, an exact ORDER BY
+will normally use a sequential scan and sort; pgvector index usage requires
+a matching vector operator class and should be confirmed by EXPLAIN.
+This SQL analysis is separate from the NumPy ranking used in run_benchmark.py.
+=== Safe lifecycle methodology: synthetic transaction, all writes rolled back ===
+BEGIN
+DO
+                                             QUERY PLAN
+-----------------------------------------------------------------------------------------------------
+ Insert on document_jobs  (cost=0.00..0.01 rows=0 width=0) (actual time=0.039..0.039 rows=0 loops=1)
+   Buffers: shared hit=9 dirtied=6
+   ->  Result  (cost=0.00..0.01 rows=1 width=1849) (actual time=0.004..0.004 rows=1 loops=1)
+ Planning Time: 0.016 ms
+ Execution Time: 0.049 ms
+(5 rows)
+
+                                              QUERY PLAN
+-------------------------------------------------------------------------------------------------------
+ Insert on document_chunks  (cost=0.00..0.02 rows=0 width=0) (actual time=0.057..0.058 rows=0 loops=1)
+   Buffers: shared hit=19 dirtied=4
+   ->  Result  (cost=0.00..0.02 rows=1 width=246) (actual time=0.030..0.030 rows=1 loops=1)
+         Buffers: shared hit=13 dirtied=1
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.022 ms
+ Trigger for constraint document_chunks_document_id_fkey: time=0.079 calls=1
+ Execution Time: 0.144 ms
+(9 rows)
+
+Ingest = job INSERT plus chunk INSERT. Repeat under the same corpus load.
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Update on document_jobs  (cost=0.00..2.15 rows=0 width=0) (actual time=0.024..0.025 rows=0 loops=1)
+   Buffers: shared hit=10
+   ->  Seq Scan on document_jobs  (cost=0.00..2.15 rows=1 width=7) (actual time=0.003..0.005 rows=1 loops=1)
+         Filter: ((id)::text = 'sql_analysis_synthetic_0001'::text)
+         Rows Removed by Filter: 12
+         Buffers: shared hit=2
+ Planning Time: 0.022 ms
+ Execution Time: 0.056 ms
+(8 rows)
+
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Update on document_jobs  (cost=0.00..2.15 rows=0 width=0) (actual time=0.020..0.021 rows=0 loops=1)
+   Buffers: shared hit=11
+   ->  Seq Scan on document_jobs  (cost=0.00..2.15 rows=1 width=7) (actual time=0.003..0.005 rows=1 loops=1)
+         Filter: ((id)::text = 'sql_analysis_synthetic_0001'::text)
+         Rows Removed by Filter: 12
+         Buffers: shared hit=2
+ Planning Time: 0.019 ms
+ Execution Time: 0.027 ms
+(8 rows)
+
+Delete = DELETE of the synthetic job; ON DELETE CASCADE removes its synthetic chunk.
+                                                 QUERY PLAN
+-------------------------------------------------------------------------------------------------------------
+ Delete on document_jobs  (cost=0.00..2.15 rows=0 width=0) (actual time=0.007..0.008 rows=0 loops=1)
+   Buffers: shared hit=4
+   ->  Seq Scan on document_jobs  (cost=0.00..2.15 rows=1 width=6) (actual time=0.003..0.004 rows=1 loops=1)
+         Filter: ((id)::text = 'sql_analysis_synthetic_0001'::text)
+         Rows Removed by Filter: 12
+         Buffers: shared hit=2
+ Planning Time: 0.018 ms
+ Trigger for constraint document_chunks_document_id_fkey: time=0.051 calls=1
+ Execution Time: 0.063 ms
+(9 rows)
+
+ synthetic_jobs_remaining
+--------------------------
+                        0
+(1 row)
+
+ synthetic_chunks_remaining
+----------------------------
+                          0
+(1 row)
+
+ROLLBACK
+=== Lifecycle result ===
+ROLLBACK completed: synthetic lifecycle records were discarded.
+For repeated measurements use \timing on and at least 30 warm runs.
+Record Execution Time separately for job INSERT, chunk INSERT, deactivate,
+reactivate, and DELETE/CASCADE. Never run this section on real document IDs.
