@@ -2,27 +2,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const API = '/api/v1';
     const $ = (id) => document.getElementById(id);
 
-    // --- Elements ---
-    const dropZone = $('dropZone');
-    const fileInput = $('fileInput');
-    const fileInfo = $('fileInfo');
-    const btnUpload = $('btnUpload');
-    const statusCard = $('statusCard');
-    const jobStatusBadge = $('jobStatusBadge');
-    const progressBar = $('progressBar');
-    const statusMessageText = $('statusMessageText');
-    const timeElapsed = $('timeElapsed');
-    const extractedTextarea = $('extractedTextarea');
-    const historyTableBody = $('historyTableBody');
-
-    const UPLOAD_LABEL = '<i class="fa-solid fa-feather-pointed"></i> Iniciar Procesamiento Asíncrono';
-
+    // --- State ---
     let selectedFile = null;
     let currentJobId = null;
     let pollInterval = null;
     let historyTimer = null;
     let startTime = null;
     let modelsByKey = {};
+    let allJobs = [];
+    let activeFilter = 'all';
+    let currentView = 'search';
+
+    const VIEW_META = {
+        search: { title: 'Búsqueda Vectorial', pill: 'pgvector · similitud coseno' },
+        agent: { title: 'Agente RAG', pill: 'tool calling · citas verificadas' },
+        documents: { title: 'Documentos', pill: 'ingesta asíncrona · ciclo de vida' },
+    };
 
     // --- Helpers ---
     function escapeHtml(value) {
@@ -52,20 +47,72 @@ document.addEventListener('DOMContentLoaded', () => {
         toast.textContent = message;
         toast.className = `toast toast-${kind}`;
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 4200);
     }
 
-    function statusBadge(status) {
-        return `<span class="badge badge-${escapeHtml(status.toLowerCase())}">${escapeHtml(status)}</span>`;
+    function formatSize(bytes) {
+        if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        return `${(bytes / 1024).toFixed(1)} KB`;
     }
 
-    function setBadge(el, status) {
-        el.className = `badge badge-${status.toLowerCase()}`;
-        el.textContent = status;
+    // --- Navigation (3 focused views) ---
+    function switchView(view) {
+        if (!VIEW_META[view]) return;
+        currentView = view;
+        document.querySelectorAll('.nav-item').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.view === view);
+        });
+        document.querySelectorAll('.view').forEach((sec) => {
+            sec.classList.toggle('hidden', sec.id !== `view-${view}`);
+            sec.classList.toggle('active', sec.id === `view-${view}`);
+        });
+        $('topbarTitle').textContent = VIEW_META[view].title;
+        $('topbarPill').textContent = VIEW_META[view].pill;
+        $('sidebar').classList.remove('open');
     }
 
-    // --- Drag & drop ---
-    dropZone.addEventListener('click', () => fileInput.click());
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    $('btnToggleSidebar').addEventListener('click', () => {
+        $('sidebar').classList.toggle('open');
+    });
+
+    $('btnQuickUpload').addEventListener('click', () => {
+        switchView('documents');
+        $('uploadPanel').classList.remove('hidden');
+    });
+
+    $('btnCloseUpload').addEventListener('click', () => {
+        $('uploadPanel').classList.add('hidden');
+    });
+
+    // Keyboard shortcuts: "/" focuses search, "Escape" closes drawer
+    document.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (e.key === 'Escape') {
+            closeDrawer();
+            $('sidebar').classList.remove('open');
+            return;
+        }
+        if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+            e.preventDefault();
+            switchView('search');
+            $('searchQuery').focus();
+        }
+    });
+
+    // --- Upload & Drag-and-Drop ---
+    const dropZone = $('dropZone');
+    const fileInput = $('fileInput');
+    const fileInfo = $('fileInfo');
+    const btnUpload = $('btnUpload');
+
+    dropZone.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        fileInput.click();
+    });
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
     dropZone.addEventListener('drop', (e) => {
@@ -80,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleFileSelect(file) {
         selectedFile = file;
         $('fileNameDisplay').textContent = file.name;
-        $('fileSizeDisplay').textContent = `(${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+        $('fileSizeDisplay').textContent = formatSize(file.size);
         dropZone.querySelector('.drop-zone-content').classList.add('hidden');
         fileInfo.classList.remove('hidden');
         btnUpload.disabled = false;
@@ -99,46 +146,41 @@ document.addEventListener('DOMContentLoaded', () => {
         resetFileSelection();
     });
 
-    // --- Upload ---
-    btnUpload.addEventListener('click', async () => {
+    btnUpload.addEventListener('click', async (e) => {
+        e.stopPropagation();
         if (!selectedFile) return;
         const formData = new FormData();
         formData.append('file', selectedFile);
 
         btnUpload.disabled = true;
-        btnUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo...';
+        btnUpload.textContent = 'Subiendo…';
         try {
             const data = await apiFetch('/documents/upload', { method: 'POST', body: formData });
             currentJobId = data.job_id;
-            showStatusCard(data);
+            showJobStrip(data);
             startPollingStatus(currentJobId);
             resetFileSelection();
             fetchJobHistory();
+            showToast(`"${data.filename}" encolado para procesamiento.`, 'ok');
         } catch (err) {
             showToast(`Error al subir: ${err.message}`, 'error');
             btnUpload.disabled = false;
         } finally {
-            btnUpload.innerHTML = UPLOAD_LABEL;
+            btnUpload.textContent = 'Procesar';
         }
     });
 
-    function showStatusCard(job) {
-        statusCard.classList.remove('hidden');
-        $('jobIdText').textContent = `ID: ${job.job_id}`;
+    function showJobStrip(job) {
+        $('statusCard').classList.remove('hidden');
+        $('jobIdText').textContent = job.job_id;
         $('fileFormatBadge').textContent = (job.file_format || '-').toUpperCase();
         $('chunkCountText').textContent = job.chunk_count ?? 0;
-        setBadge(jobStatusBadge, job.status);
-        progressBar.style.width = `${job.progress_percent ?? 5}%`;
-        statusMessageText.textContent = job.status_message || '';
-        hideResultPanel();
+        const badge = $('jobStatusBadge');
+        badge.className = `status-pill pill-${job.status.toLowerCase()}`;
+        badge.textContent = job.status;
+        $('progressBar').style.width = `${job.progress_percent ?? 5}%`;
+        $('statusMessageText').textContent = job.status_message || '';
         startTime = Date.now();
-    }
-
-    function hideResultPanel() {
-        $('emptyResultState').classList.remove('hidden');
-        $('metadataGrid').classList.add('hidden');
-        $('textContainer').classList.add('hidden');
-        $('resultActions').classList.add('hidden');
     }
 
     function startPollingStatus(jobId) {
@@ -147,144 +189,187 @@ document.addEventListener('DOMContentLoaded', () => {
             if (document.hidden) return;
             try {
                 const job = await apiFetch(`/jobs/${jobId}`);
-                setBadge(jobStatusBadge, job.status);
-                progressBar.style.width = `${job.progress_percent}%`;
-                statusMessageText.textContent = job.status_message;
+                const badge = $('jobStatusBadge');
+                badge.className = `status-pill pill-${job.status.toLowerCase()}`;
+                badge.textContent = job.status;
+                $('progressBar').style.width = `${job.progress_percent}%`;
+                $('statusMessageText').textContent = job.status_message;
                 $('chunkCountText').textContent = job.chunk_count;
-                if (startTime) timeElapsed.textContent = `${((Date.now() - startTime) / 1000).toFixed(1)}s`;
+                if (startTime) $('timeElapsed').textContent = `${((Date.now() - startTime) / 1000).toFixed(1)}s`;
 
-                if (job.status === 'COMPLETED') {
+                if (job.status === 'COMPLETED' || job.status === 'FAILED') {
                     clearInterval(pollInterval);
-                    if (job.processing_duration_sec) timeElapsed.textContent = `${job.processing_duration_sec}s`;
-                    fetchJobResult(jobId);
-                    fetchJobHistory();
-                } else if (job.status === 'FAILED') {
-                    clearInterval(pollInterval);
-                    statusMessageText.textContent = `Error: ${job.error_message || 'Fallo en el procesamiento'}`;
+                    if (job.processing_duration_sec) {
+                        $('timeElapsed').textContent = `${job.processing_duration_sec}s`;
+                    }
+                    if (job.status === 'FAILED') {
+                        $('statusMessageText').textContent = `Error: ${job.error_message || 'Fallo en procesamiento'}`;
+                    }
                     fetchJobHistory();
                 }
-            } catch (e) {
+            } catch (err) {
                 clearInterval(pollInterval);
-                statusMessageText.textContent = e.message;
+                $('statusMessageText').textContent = err.message;
             }
-        }, 1000);
+        }, 1200);
     }
 
-    async function fetchJobResult(jobId) {
+    // --- Slide-over Document Inspector Drawer ---
+    async function openDocumentDrawer(jobId) {
+        currentJobId = jobId;
+        const job = allJobs.find((j) => j.job_id === jobId);
+        $('drawerFilename').textContent = job ? job.filename : 'Documento';
+        $('drawerJobMeta').textContent = job
+            ? `${job.file_format.toUpperCase()} · ${formatSize(job.file_size_bytes)} · ${job.job_id.slice(0, 8)}`
+            : jobId;
+        $('extractedTextarea').value = 'Cargando texto extraído…';
+        $('drawerBackdrop').classList.remove('hidden');
+        $('docDrawer').classList.remove('hidden');
+
         try {
             const data = await apiFetch(`/jobs/${jobId}/result`);
-            $('emptyResultState').classList.add('hidden');
-            $('metadataGrid').classList.remove('hidden');
-            $('textContainer').classList.remove('hidden');
-            $('resultActions').classList.remove('hidden');
-
-            extractedTextarea.value = data.extracted_text || data.error_message || 'Sin contenido de texto detectado.';
             const meta = data.extracted_metadata || {};
-            $('metaWords').textContent = meta.word_count || 0;
-            $('metaLang').textContent = (meta.detected_language || 'N/A').toUpperCase();
-            $('metaReadTime').textContent = `${meta.estimated_reading_time_min || 0} min`;
+            $('metaWords').textContent = meta.word_count ?? 0;
+            $('metaLang').textContent = (meta.detected_language || '-').toUpperCase();
+            $('metaReadTime').textContent = `${meta.estimated_reading_time_min || 0}m`;
             $('metaChunks').textContent = data.chunk_count ?? 0;
-        } catch (e) {
-            console.warn('Resultado no disponible:', e.message);
+            $('extractedTextarea').value = data.extracted_text || data.error_message || 'Sin texto extraído.';
+        } catch (err) {
+            $('extractedTextarea').value = `No disponible: ${err.message}`;
         }
     }
 
+    function closeDrawer() {
+        $('drawerBackdrop').classList.add('hidden');
+        $('docDrawer').classList.add('hidden');
+    }
+
+    $('btnCloseDrawer').addEventListener('click', closeDrawer);
+    $('drawerBackdrop').addEventListener('click', closeDrawer);
+
     $('btnCopyText').addEventListener('click', () => {
-        navigator.clipboard.writeText(extractedTextarea.value);
-        $('btnCopyText').innerHTML = '<i class="fa-solid fa-check"></i> ¡Copiado!';
-        setTimeout(() => { $('btnCopyText').innerHTML = '<i class="fa-solid fa-copy"></i> Copiar'; }, 2000);
+        navigator.clipboard.writeText($('extractedTextarea').value);
+        $('btnCopyText').textContent = 'Copiado';
+        setTimeout(() => { $('btnCopyText').textContent = 'Copiar'; }, 1800);
     });
 
     $('btnDownloadText').addEventListener('click', () => {
-        const blob = new Blob([extractedTextarea.value], { type: 'text/plain;charset=utf-8' });
+        const blob = new Blob([$('extractedTextarea').value], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `extraido_${currentJobId || 'documento'}.txt`;
+        a.download = `${$('drawerFilename').textContent || 'documento'}.txt`;
         a.click();
         URL.revokeObjectURL(url);
     });
 
-    // --- Documents table + lifecycle ---
+    // --- Documents Registry + Filters + Lifecycle ---
     async function fetchJobHistory() {
         try {
             const data = await apiFetch('/jobs?limit=100');
-            renderHistoryTable(data.jobs);
-            $('historyFooter').textContent =
-                `${data.total} documento(s) · ${data.jobs.filter((j) => j.is_active).length} activo(s) en esta vista`;
+            allJobs = data.jobs || [];
+            updateCorpusStats(data.total, allJobs);
+            renderFilteredTable();
 
-            // Keep refreshing while something is still being processed.
             clearTimeout(historyTimer);
-            if (data.jobs.some((j) => j.status === 'PENDING' || j.status === 'PROCESSING')) {
+            if (allJobs.some((j) => j.status === 'PENDING' || j.status === 'PROCESSING')) {
                 historyTimer = setTimeout(() => {
                     if (!document.hidden) fetchJobHistory();
                 }, 3000);
             }
-        } catch (e) {
-            historyTableBody.innerHTML =
-                `<tr><td colspan="8" class="text-center">No se pudo cargar la lista: ${escapeHtml(e.message)}</td></tr>`;
+        } catch (err) {
+            $('historyTableBody').innerHTML =
+                `<tr><td colspan="5" class="text-center text-muted py-6">Error al cargar: ${escapeHtml(err.message)}</td></tr>`;
         }
     }
 
-    function renderHistoryTable(jobs) {
-        if (jobs.length === 0) {
-            historyTableBody.innerHTML = '<tr><td colspan="8" class="text-center">No hay documentos registrados.</td></tr>';
+    function updateCorpusStats(total, jobs) {
+        const activeJobs = jobs.filter((j) => j.is_active && j.status === 'COMPLETED');
+        const activeChunks = activeJobs.reduce((acc, j) => acc + (Number(j.chunk_count) || 0), 0);
+        $('sidebarDocCount').textContent = total;
+        $('statActive').textContent = `${activeJobs.length} / ${total}`;
+        $('statChunks').textContent = activeChunks;
+        $('statVectors').textContent = activeChunks * 3;
+    }
+
+    function renderFilteredTable() {
+        const q = ($('docFilterInput').value || '').trim().toLowerCase();
+        const filtered = allJobs.filter((j) => {
+            if (activeFilter === 'active' && !j.is_active) return false;
+            if (activeFilter === 'inactive' && j.is_active) return false;
+            if (q && !j.filename.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        $('historyFooter').textContent = `${filtered.length} de ${allJobs.length} documento(s)`;
+        const tbody = $('historyTableBody');
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-6">No hay documentos que coincidan con el filtro.</td></tr>';
             return;
         }
-        historyTableBody.innerHTML = jobs.map((j) => {
+
+        tbody.innerHTML = filtered.map((j) => {
             const id = escapeHtml(j.job_id);
-            const activeBadge = j.is_active
-                ? '<span class="badge badge-active">Activo</span>'
-                : '<span class="badge badge-inactive">Inactivo</span>';
-            const toggle = j.is_active
-                ? `<button class="btn-row" data-action="deactivate" data-id="${id}"><i class="fa-solid fa-eye-slash"></i> Desactivar</button>`
-                : `<button class="btn-row" data-action="activate" data-id="${id}"><i class="fa-solid fa-eye"></i> Reactivar</button>`;
+            const statusLower = j.status.toLowerCase();
+            let statusHtml = '';
+            if (j.status === 'COMPLETED') {
+                statusHtml = '<span class="status-cell"><span class="status-dot dot-ok"></span>Completado</span>';
+            } else if (j.status === 'FAILED') {
+                statusHtml = '<span class="status-cell"><span class="status-dot dot-err"></span>Fallido</span>';
+            } else {
+                const pct = Number(j.progress_percent) || 0;
+                statusHtml = `<span class="status-cell"><span class="inline-bar"><div style="width:${pct}%"></div></span><span class="mono text-xs">${pct}%</span></span>`;
+            }
+
             return `
-            <tr class="${j.is_active ? '' : 'row-inactive'}">
+            <tr class="${j.is_active ? '' : 'row-inactive'}" data-status="${escapeHtml(statusLower)}">
                 <td>
-                    <strong>${escapeHtml(j.filename)}</strong>
-                    <div class="job-id-small">${id.substring(0, 8)}… · ${escapeHtml(j.file_format.toUpperCase())}</div>
+                    <div class="doc-cell">
+                        <span class="doc-name" title="${escapeHtml(j.filename)}">${escapeHtml(j.filename)}</span>
+                        <span class="doc-sub">${escapeHtml(j.file_format.toUpperCase())} · ${formatSize(j.file_size_bytes)} · ${id.slice(0, 8)}</span>
+                    </div>
                 </td>
-                <td>${statusBadge(j.status)}</td>
-                <td>
-                    <div class="mini-progress"><div style="width:${Number(j.progress_percent) || 0}%"></div></div>
-                    <span class="mini-progress-label">${Number(j.progress_percent) || 0}%</span>
+                <td>${statusHtml}</td>
+                <td class="num mono">${Number(j.chunk_count) || 0}</td>
+                <td class="col-toggle">
+                    <label class="switch-wrap">
+                        <button type="button" class="switch" role="switch" aria-checked="${j.is_active ? 'true' : 'false'}" data-action="${j.is_active ? 'deactivate' : 'activate'}" data-id="${id}" aria-label="${j.is_active ? 'Desactivar' : 'Reactivar'} ${escapeHtml(j.filename)}"></button>
+                        <span>${j.is_active ? 'Activo' : 'Inactivo'}</span>
+                    </label>
                 </td>
-                <td class="mono">${Number(j.chunk_count) || 0}</td>
-                <td>${activeBadge}</td>
-                <td class="mono">${(j.file_size_bytes / 1024).toFixed(1)} KB</td>
-                <td>${escapeHtml(new Date(j.created_at + (j.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString())}</td>
                 <td class="col-actions">
-                    <button class="btn-row" data-action="view" data-id="${id}"><i class="fa-solid fa-file-lines"></i> Ver</button>
-                    ${toggle}
-                    <button class="btn-row btn-danger" data-action="delete" data-id="${id}" data-name="${escapeHtml(j.filename)}"><i class="fa-solid fa-trash"></i> Eliminar</button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="view" data-id="${id}">Ver</button>
+                    <button type="button" class="btn btn-danger-ghost btn-xs" data-action="delete" data-id="${id}" data-name="${escapeHtml(j.filename)}" title="Eliminar documento">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
                 </td>
             </tr>`;
         }).join('');
     }
 
-    historyTableBody.addEventListener('click', async (e) => {
+    $('docFilterInput').addEventListener('input', renderFilteredTable);
+    $('docFilterState').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-filter]');
+        if (!btn) return;
+        activeFilter = btn.dataset.filter;
+        $('docFilterState').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFilteredTable();
+    });
+
+    $('historyTableBody').addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
         const { action, id, name } = btn.dataset;
 
         if (action === 'view') {
-            currentJobId = id;
-            try {
-                const job = await apiFetch(`/jobs/${id}`);
-                showStatusCard(job);
-                if (job.status === 'PENDING' || job.status === 'PROCESSING') startPollingStatus(id);
-                else fetchJobResult(id);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            } catch (err) {
-                showToast(err.message, 'error');
-            }
+            openDocumentDrawer(id);
             return;
         }
 
         if (action === 'delete') {
             const ok = window.confirm(
-                `¿Eliminar "${name}"?\n\nSe borrarán el documento, todos sus chunks, sus embeddings (3 modelos) y el archivo en storage. Esta acción no se puede deshacer.`
+                `¿Eliminar "${name}"?\n\nSe borrarán el documento, sus chunks, sus embeddings (3 modelos) y el archivo en storage.`
             );
             if (!ok) return;
         }
@@ -295,11 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? await apiFetch(`/documents/${id}`, { method: 'DELETE' })
                 : await apiFetch(`/documents/${id}/${action}`, { method: 'PATCH' });
             showToast(result.message, 'ok');
-            if (action === 'delete' && currentJobId === id) {
-                statusCard.classList.add('hidden');
-                hideResultPanel();
-                currentJobId = null;
-            }
+            if (action === 'delete' && currentJobId === id) closeDrawer();
             fetchJobHistory();
         } catch (err) {
             showToast(`Error: ${err.message}`, 'error');
@@ -309,44 +390,65 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('btnRefreshHistory').addEventListener('click', fetchJobHistory);
 
-    // --- Models ---
+    // --- Models (Segmented Control + Agent Select) ---
     async function loadModels() {
         try {
             const models = await apiFetch('/models');
             modelsByKey = Object.fromEntries(models.map((m) => [m.key, m]));
-            const options = models.map((m) =>
-                `<option value="${escapeHtml(m.key)}">${escapeHtml(m.key)} · ${escapeHtml(m.dimension)}d</option>`
+
+            const selectOptions = models.map((m) =>
+                `<option value="${escapeHtml(m.key)}">${escapeHtml(m.key)} (${escapeHtml(m.dimension)}d)</option>`
             ).join('');
-            $('searchModel').innerHTML = options;
-            $('agentModel').insertAdjacentHTML('beforeend', options);
-            if (modelsByKey.e5) $('searchModel').value = 'e5';
+            $('searchModel').innerHTML = selectOptions;
+            $('agentModel').insertAdjacentHTML('beforeend', selectOptions);
+
+            const defaultKey = modelsByKey.e5 ? 'e5' : (models[0]?.key || '');
+            $('searchModel').value = defaultKey;
+
+            const labels = { u2t02: 'U2T02', symmetric: 'MiniLM', e5: 'E5' };
+            $('searchModelSegmented').innerHTML = models.map((m) => `
+                <button type="button" class="seg-btn ${m.key === defaultKey ? 'active' : ''}" data-model="${escapeHtml(m.key)}" role="radio" aria-checked="${m.key === defaultKey ? 'true' : 'false'}">
+                    ${escapeHtml(labels[m.key] || m.key)} <span class="mono text-muted">${escapeHtml(m.dimension)}d</span>
+                </button>
+            `).join('');
+
             renderModelInfo();
-        } catch (e) {
-            $('modelInfo').textContent = `No se pudieron cargar los modelos: ${e.message}`;
+        } catch (err) {
+            $('modelInfo').textContent = `No se pudieron cargar los modelos: ${err.message}`;
         }
     }
+
+    $('searchModelSegmented').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-model]');
+        if (!btn) return;
+        const key = btn.dataset.model;
+        $('searchModel').value = key;
+        $('searchModelSegmented').querySelectorAll('.seg-btn').forEach((b) => {
+            const isSel = b === btn;
+            b.classList.toggle('active', isSel);
+            b.setAttribute('aria-checked', isSel ? 'true' : 'false');
+        });
+        renderModelInfo();
+    });
 
     function renderModelInfo() {
         const m = modelsByKey[$('searchModel').value];
         if (!m) return;
         $('modelInfo').innerHTML =
-            `<code>${escapeHtml(m.repo_id)}</code> · columna <code>${escapeHtml(m.column_name)}</code> · ` +
-            `${m.is_asymmetric ? 'asimétrico (query:/passage:)' : 'simétrico'} — ${escapeHtml(m.description)}`;
+            `<code>${escapeHtml(m.repo_id)}</code> · ${m.is_asymmetric ? 'asimétrico (query:/passage:)' : 'simétrico'} · ${escapeHtml(m.description)}`;
     }
-    $('searchModel').addEventListener('change', renderModelInfo);
 
-    // --- Semantic search ---
+    // --- Semantic Search ---
     $('searchForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const query = $('searchQuery').value.trim();
         if (!query) return;
         const model = $('searchModel').value;
-        const topK = Math.min(50, Math.max(1, parseInt($('searchTopK').value, 10) || 5));
+        const topK = parseInt($('searchTopK').value, 10) || 5;
 
         const btn = $('btnSearch');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Buscando…';
-        $('searchResults').innerHTML = '';
+        btn.textContent = 'Buscando…';
         const started = performance.now();
         try {
             const data = await apiFetch('/search', {
@@ -358,37 +460,51 @@ document.addEventListener('DOMContentLoaded', () => {
             const meta = $('searchMeta');
             meta.classList.remove('hidden');
             meta.innerHTML =
-                `<strong>${data.total_results}</strong> resultado(s) con <code>${escapeHtml(data.model_repo_id)}</code> en ${ms} ms`;
+                `<span><strong>${data.total_results}</strong> resultado(s)</span> · <code>${escapeHtml(data.model_repo_id)}</code> · <span class="mono">${ms} ms</span>`;
             renderSearchResults(data.results);
         } catch (err) {
             $('searchMeta').classList.add('hidden');
-            $('searchResults').innerHTML = `<div class="empty-inline error">${escapeHtml(err.message)}</div>`;
+            $('searchResults').innerHTML = `<div class="empty-minimal error">${escapeHtml(err.message)}</div>`;
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Buscar';
+            btn.textContent = 'Buscar';
         }
     });
 
     function renderSearchResults(results) {
         if (results.length === 0) {
             $('searchResults').innerHTML =
-                '<div class="empty-inline">Sin resultados. ¿Hay documentos activos y COMPLETED?</div>';
+                '<div class="empty-minimal"><p>Sin resultados. Verifica que existan documentos activos y completados.</p></div>';
             return;
         }
-        $('searchResults').innerHTML = results.map((r, i) => `
+
+        $('searchResults').innerHTML = results.map((r, i) => {
+            const pct = Math.max(0, Math.min(1, r.similarity_score)) * 100;
+            const isLong = (r.content || '').length > 280;
+            return `
             <article class="result-card">
-                <header>
-                    <span class="rank">#${i + 1}</span>
-                    <span class="result-source"><i class="fa-solid fa-file-lines"></i> ${escapeHtml(r.filename)}</span>
-                    <span class="chunk-pill">chunk ${Number(r.chunk_index)}</span>
-                    <span class="score" title="similitud coseno">${Number(r.similarity_score).toFixed(4)}</span>
+                <header class="result-head">
+                    <span class="rank-num">#${i + 1}</span>
+                    <span class="result-source">${escapeHtml(r.filename)}</span>
+                    <span class="chunk-pill">chunk #${Number(r.chunk_index)}</span>
+                    <span class="score-val" title="Similitud coseno">${Number(r.similarity_score).toFixed(4)}</span>
                 </header>
-                <div class="score-bar"><div style="width:${Math.max(0, Math.min(1, r.similarity_score)) * 100}%"></div></div>
-                <p class="result-content">${escapeHtml(r.content)}</p>
-            </article>`).join('');
+                <div class="score-bar"><div style="width:${pct}%"></div></div>
+                <p class="result-content ${isLong ? 'clamped' : ''}">${escapeHtml(r.content)}</p>
+                ${isLong ? '<button type="button" class="btn-expand">Mostrar completo</button>' : ''}
+            </article>`;
+        }).join('');
     }
 
-    // --- RAG agent ---
+    $('searchResults').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-expand');
+        if (!btn) return;
+        const p = btn.previousElementSibling;
+        const collapsed = p.classList.toggle('clamped');
+        btn.textContent = collapsed ? 'Mostrar completo' : 'Mostrar menos';
+    });
+
+    // --- RAG Agent ---
     $('agentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const question = $('agentQuestion').value.trim();
@@ -398,8 +514,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const btn = $('btnAsk');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pensando…';
+        btn.textContent = 'Pensando…';
+        $('agentEmpty').classList.add('hidden');
         const out = $('agentOutput');
+        const evidenceGrid = $('agentEvidenceGrid');
+
         try {
             const data = await apiFetch('/agent/ask', {
                 method: 'POST',
@@ -407,33 +526,32 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify(payload),
             });
             out.classList.remove('hidden');
-            $('agentModels').textContent = `LLM: ${data.llm_model} · búsqueda: ${data.search_model}`;
+            evidenceGrid.classList.remove('hidden');
+            $('agentModels').textContent = `${data.llm_model} · ${data.search_model}`;
             $('agentAnswer').innerHTML = formatAnswer(data.answer);
 
             $('agentCitations').innerHTML = data.citations.length
                 ? data.citations.map((c) =>
-                    `<li><i class="fa-solid fa-file-lines"></i> ${escapeHtml(c.filename)} <span class="chunk-pill">chunk ${Number(c.chunk_index)}</span></li>`
+                    `<li><span>${escapeHtml(c.filename)}</span> <span class="chunk-pill">chunk #${Number(c.chunk_index)}</span></li>`
                 ).join('')
-                : '<li class="muted">Sin citas (respuesta directa o sin evidencia en el corpus).</li>';
+                : '<li class="text-muted">Sin citas (respuesta directa o sin evidencia en el corpus).</li>';
 
             $('agentTrace').innerHTML = data.tool_calls.length
                 ? data.tool_calls.map((t) =>
-                    `<li><code>${escapeHtml(t.tool_name)}</code>(query="${escapeHtml(t.query)}", top_k=${Number(t.top_k)}) → ${Number(t.results_count)} chunk(s)</li>`
+                    `<li><code>${escapeHtml(t.tool_name)}</code>("${escapeHtml(t.query)}", top_k=${Number(t.top_k)}) → ${Number(t.results_count)} chunk(s)</li>`
                 ).join('')
-                : '<li class="muted">El agente respondió sin llamar herramientas.</li>';
+                : '<li class="text-muted">Respondió sin invocar herramientas.</li>';
         } catch (err) {
             out.classList.remove('hidden');
+            evidenceGrid.classList.add('hidden');
             $('agentModels').textContent = '';
-            $('agentAnswer').innerHTML = `<div class="empty-inline error">${escapeHtml(err.message)}</div>`;
-            $('agentCitations').innerHTML = '';
-            $('agentTrace').innerHTML = '';
+            $('agentAnswer').innerHTML = `<div class="empty-minimal error">${escapeHtml(err.message)}</div>`;
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Preguntar';
+            btn.textContent = 'Preguntar';
         }
     });
 
-    // Escape first, then highlight [file, chunk #n] citations and keep line breaks.
     function formatAnswer(answer) {
         return escapeHtml(answer)
             .replace(/\[([^\[\]]+?),\s*chunk\s*#\s*(\d+)\]/gi, '<span class="cite">[$1, chunk #$2]</span>')
@@ -442,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) fetchJobHistory();
+        if (!document.hidden && currentView === 'documents') fetchJobHistory();
     });
 
     // --- Init ---

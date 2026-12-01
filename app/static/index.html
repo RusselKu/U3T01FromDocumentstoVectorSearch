@@ -3,238 +3,328 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DocIntel Archive | U3T01 From Documents to Vector Search</title>
+    <title>DocIntel — Vector Search &amp; RAG Workspace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="top-gold-bar"></div>
-
-    <div class="app-container">
-        <header class="navbar">
-            <div class="logo">
-                <i class="fa-solid fa-book-bookmark logo-icon"></i>
-                <div>
-                    <h1>DocIntel Archive</h1>
-                    <p class="subtitle">De documentos a búsqueda vectorial · pgvector + Agente RAG</p>
+    <div class="app-shell">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">DocIntel</span>
+                    <span class="brand-version">v2.0</span>
                 </div>
             </div>
-            <div class="nav-links">
-                <a href="http://localhost:5555" target="_blank" rel="noopener" class="btn-secondary">
-                    <i class="fa-solid fa-chart-line"></i> Flower (:5555)
-                </a>
-                <a href="/docs" target="_blank" rel="noopener" class="btn-secondary">
-                    <i class="fa-solid fa-code"></i> OpenAPI Docs
-                </a>
+
+            <nav class="sidebar-nav" aria-label="Navegación principal">
+                <button class="nav-item active" data-view="search" id="navSearch">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <span>Búsqueda Vectorial</span>
+                    <kbd class="kbd">/</kbd>
+                </button>
+                <button class="nav-item" data-view="agent" id="navAgent">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+                    <span>Agente RAG</span>
+                </button>
+                <button class="nav-item" data-view="documents" id="navDocuments">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    <span>Documentos</span>
+                    <span class="nav-badge mono" id="sidebarDocCount">0</span>
+                </button>
+            </nav>
+
+            <!-- Compact Corpus Stats -->
+            <div class="sidebar-stats">
+                <div class="sidebar-stats-title">Estado del Corpus</div>
+                <div class="stat-row">
+                    <span>Activos</span>
+                    <span class="mono" id="statActive">0 / 0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Chunks</span>
+                    <span class="mono" id="statChunks">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Vectores (×3)</span>
+                    <span class="mono" id="statVectors">0</span>
+                </div>
             </div>
+
+            <!-- Ops / Dev Footer -->
+            <div class="sidebar-footer">
+                <div class="api-status">
+                    <span class="status-dot dot-ok" id="apiStatusDot"></span>
+                    <span id="apiStatusLabel">pgvector · online</span>
+                </div>
+                <div class="footer-links">
+                    <a href="/docs" target="_blank" rel="noopener">OpenAPI ↗</a>
+                    <a href="http://localhost:5555" target="_blank" rel="noopener">Flower ↗</a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="btn-icon-only mobile-only" id="btnToggleSidebar" aria-label="Menú">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                    </button>
+                    <h1 class="topbar-title" id="topbarTitle">Búsqueda Vectorial</h1>
+                    <span class="topbar-pill" id="topbarPill">pgvector · similitud coseno</span>
+                </div>
+                <div class="topbar-actions">
+                    <button class="btn btn-primary btn-sm" id="btnQuickUpload">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                        <span>Subir documento</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Toast -->
+            <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+            <main class="content-area">
+                <!-- =========================================================
+                     VIEW 1: SEMANTIC SEARCH (Hero)
+                     ========================================================= -->
+                <section class="view active" id="view-search">
+                    <div class="view-container">
+                        <div class="view-intro">
+                            <h2>Explora tu corpus por significado</h2>
+                            <p>Consulta exacta por similitud coseno sobre documentos <strong>activos</strong> y procesados, comparando los 3 modelos de embeddings.</p>
+                        </div>
+
+                        <form id="searchForm" class="command-bar">
+                            <div class="command-input-wrap">
+                                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input type="text" id="searchQuery" class="command-input" placeholder="Escribe una consulta semántica (ej. ¿Cuántos bytes ocupa cada vector en pgvector?)…" autocomplete="off" required>
+                                <button type="submit" id="btnSearch" class="btn btn-primary">Buscar</button>
+                            </div>
+                            <div class="command-toolbar">
+                                <div class="toolbar-group">
+                                    <span class="toolbar-label">Modelo</span>
+                                    <div class="segmented" id="searchModelSegmented" role="radiogroup" aria-label="Modelo de embeddings"></div>
+                                    <select id="searchModel" class="sr-only" aria-hidden="true"></select>
+                                </div>
+                                <div class="toolbar-group">
+                                    <label class="toolbar-label" for="searchTopK">Resultados</label>
+                                    <select id="searchTopK" class="select-compact mono">
+                                        <option value="3">Top 3</option>
+                                        <option value="5" selected>Top 5</option>
+                                        <option value="10">Top 10</option>
+                                        <option value="20">Top 20</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </form>
+
+                        <p id="modelInfo" class="model-caption"></p>
+
+                        <div id="searchMeta" class="results-meta hidden"></div>
+                        <div id="searchResults" class="result-list">
+                            <div class="empty-minimal">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <p>Escribe una consulta arriba o presiona <kbd class="kbd">/</kbd> para buscar en los chunks activos.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =========================================================
+                     VIEW 2: RAG AGENT
+                     ========================================================= -->
+                <section class="view hidden" id="view-agent">
+                    <div class="view-container">
+                        <div class="view-intro">
+                            <h2>Agente RAG con Tool Calling</h2>
+                            <p>El modelo decide cuándo invocar <code>search_corpus</code>, refina consultas si falta contexto y cita cada afirmación como <code>[archivo, chunk #n]</code>.</p>
+                        </div>
+
+                        <form id="agentForm" class="command-bar">
+                            <div class="command-input-wrap">
+                                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+                                <input type="text" id="agentQuestion" class="command-input" placeholder="Haz una pregunta compleja sobre tus documentos…" autocomplete="off" required>
+                                <button type="submit" id="btnAsk" class="btn btn-primary">Preguntar</button>
+                            </div>
+                            <div class="command-toolbar">
+                                <div class="toolbar-group">
+                                    <label class="toolbar-label" for="agentModel">Motor vectorial</label>
+                                    <select id="agentModel" class="select-compact">
+                                        <option value="">Automático (e5)</option>
+                                    </select>
+                                </div>
+                                <span class="toolbar-hint">Solo consulta documentos activos y completados</span>
+                            </div>
+                        </form>
+
+                        <div id="agentEmpty" class="empty-minimal">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            <p>Haz una pregunta para sintetizar información de múltiples chunks con citas verificables.</p>
+                        </div>
+
+                        <div id="agentOutput" class="agent-output hidden">
+                            <article class="panel answer-card">
+                                <header class="panel-head-inline">
+                                    <span class="label-caps">Respuesta</span>
+                                    <span id="agentModels" class="mono text-xs text-muted"></span>
+                                </header>
+                                <div id="agentAnswer" class="answer-body"></div>
+                            </article>
+
+                            <div id="agentEvidenceGrid" class="evidence-grid hidden">
+                                <div class="panel">
+                                    <h3 class="panel-subtitle">Citas verificadas</h3>
+                                    <ul id="agentCitations" class="citation-list"></ul>
+                                </div>
+                                <div class="panel">
+                                    <h3 class="panel-subtitle">Traza de tool calls</h3>
+                                    <ol id="agentTrace" class="trace-list"></ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =========================================================
+                     VIEW 3: DOCUMENTS & ASYNC INGESTION
+                     ========================================================= -->
+                <section class="view hidden" id="view-documents">
+                    <div class="view-container wide">
+                        <!-- Collapsible Upload Panel -->
+                        <div class="panel upload-panel hidden" id="uploadPanel">
+                            <div class="panel-head-inline">
+                                <div>
+                                    <h3 class="panel-title">Ingesta asíncrona de documentos</h3>
+                                    <p class="text-xs text-muted">Extracción (PyMuPDF/OCR) → Chunking (200w / 40 overlap) → 3 modelos → pgvector</p>
+                                </div>
+                                <button class="btn-icon-only" id="btnCloseUpload" aria-label="Cerrar panel de carga">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                                </button>
+                            </div>
+
+                            <div class="drop-zone" id="dropZone">
+                                <div class="drop-zone-content">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                                    <div>
+                                        <p class="drop-title">Arrastra un archivo aquí o haz clic para seleccionar</p>
+                                        <p class="drop-sub">PDF, DOCX, TXT, PNG, JPG · Máx. 25 MB</p>
+                                    </div>
+                                    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.txt,.docx" hidden>
+                                </div>
+                                <div class="selected-file-info hidden" id="fileInfo">
+                                    <div class="file-meta-row">
+                                        <span id="fileNameDisplay" class="font-medium"></span>
+                                        <span id="fileSizeDisplay" class="mono text-xs text-muted"></span>
+                                    </div>
+                                    <div class="file-actions-row">
+                                        <button type="button" id="btnRemoveFile" class="btn btn-ghost btn-sm">Cambiar</button>
+                                        <button type="button" id="btnUpload" class="btn btn-primary btn-sm" disabled>Procesar</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Active Job Progress Strip -->
+                            <div id="statusCard" class="job-progress-strip hidden">
+                                <div class="job-strip-top">
+                                    <span id="jobStatusBadge" class="status-pill pill-pending">PENDING</span>
+                                    <span id="statusMessageText" class="text-xs">Encolando…</span>
+                                    <span class="mono text-xs text-muted ml-auto">
+                                        <span id="fileFormatBadge">-</span> ·
+                                        <span id="chunkCountText">0</span> chunks ·
+                                        <span id="timeElapsed">0.0s</span>
+                                    </span>
+                                </div>
+                                <div class="progress-track">
+                                    <div id="progressBar" class="progress-fill" style="width: 0%;"></div>
+                                </div>
+                                <span id="jobIdText" class="sr-only"></span>
+                            </div>
+                        </div>
+
+                        <!-- Table Filter & Actions Toolbar -->
+                        <div class="table-toolbar">
+                            <div class="filter-input-wrap">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input type="text" id="docFilterInput" class="filter-input" placeholder="Filtrar por nombre…">
+                            </div>
+                            <div class="segmented" id="docFilterState" role="group" aria-label="Filtrar por estado">
+                                <button type="button" class="seg-btn active" data-filter="all">Todos</button>
+                                <button type="button" class="seg-btn" data-filter="active">Activos</button>
+                                <button type="button" class="seg-btn" data-filter="inactive">Inactivos</button>
+                            </div>
+                            <button id="btnRefreshHistory" class="btn btn-secondary btn-sm ml-auto">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                                <span>Actualizar</span>
+                            </button>
+                        </div>
+
+                        <!-- Clean Non-Overflowing Table -->
+                        <div class="panel table-panel">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Documento</th>
+                                        <th>Estado</th>
+                                        <th class="num">Chunks</th>
+                                        <th>En búsqueda</th>
+                                        <th class="col-actions">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTableBody">
+                                    <tr><td colspan="5" class="text-center text-muted py-6">Cargando documentos…</td></tr>
+                                </tbody>
+                            </table>
+                            <div class="table-foot">
+                                <span id="historyFooter">0 documento(s)</span>
+                                <span class="text-muted">Desactivar conserva vectores · Reactivar no reprocesa · Eliminar aplica borrado en cascada</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Slide-Over Document Inspector Drawer -->
+    <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+    <aside class="drawer hidden" id="docDrawer" aria-label="Inspector de documento">
+        <header class="drawer-header">
+            <div class="drawer-title-wrap">
+                <h2 id="drawerFilename" class="drawer-title">Documento</h2>
+                <span id="drawerJobMeta" class="mono text-xs text-muted"></span>
+            </div>
+            <button class="btn-icon-only" id="btnCloseDrawer" aria-label="Cerrar inspector">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
         </header>
 
-        <!-- Toast for lifecycle / error feedback -->
-        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
-        <main class="dashboard-grid">
-            <!-- Upload -->
-            <section class="card formal-panel upload-section">
-                <div class="panel-header">
-                    <h2><i class="fa-solid fa-file-arrow-up"></i> Ingesta de Documentos</h2>
-                    <span class="gold-badge">Claim-Check</span>
-                </div>
-                <p class="section-desc">Cada documento se procesa en segundo plano: extracción → chunking (200 palabras, overlap 40) → embeddings con los 3 modelos → pgvector.</p>
-
-                <div class="drop-zone" id="dropZone">
-                    <div class="drop-zone-content">
-                        <i class="fa-solid fa-scroll drop-icon"></i>
-                        <p class="drop-title">Arrastre o seleccione un documento</p>
-                        <p class="drop-sub">Formatos admitidos: PDF, PNG, JPG, TXT, DOCX</p>
-                        <span class="file-types-badge">Límite máximo de carga: 25 MB</span>
-                        <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.txt,.docx" hidden>
-                    </div>
-                    <div class="selected-file-info hidden" id="fileInfo">
-                        <i class="fa-solid fa-file-contract file-icon"></i>
-                        <div class="file-text-details">
-                            <span id="fileNameDisplay" class="file-name">nombre_archivo.pdf</span>
-                            <span id="fileSizeDisplay" class="file-size">(0 MB)</span>
-                        </div>
-                        <button id="btnRemoveFile" class="btn-icon" title="Remover archivo"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                </div>
-
-                <button id="btnUpload" class="btn-primary full-width" disabled>
-                    <i class="fa-solid fa-feather-pointed"></i> Iniciar Procesamiento Asíncrono
-                </button>
-
-                <div id="statusCard" class="status-card hidden">
-                    <div class="status-header">
-                        <span class="status-title">Estado del Job</span>
-                        <span id="jobStatusBadge" class="badge badge-pending">PENDING</span>
-                    </div>
-                    <p id="jobIdText" class="job-id-mono">ID: -</p>
-                    <div class="progress-bar-container">
-                        <div id="progressBar" class="progress-bar" style="width: 0%;"></div>
-                    </div>
-                    <p id="statusMessageText" class="status-msg">Encolando documento en Redis...</p>
-                    <div class="status-metrics">
-                        <div>
-                            <span class="metric-label">Tiempo</span>
-                            <span id="timeElapsed" class="metric-val">0.0s</span>
-                        </div>
-                        <div>
-                            <span class="metric-label">Formato</span>
-                            <span id="fileFormatBadge" class="metric-val">-</span>
-                        </div>
-                        <div>
-                            <span class="metric-label">Chunks</span>
-                            <span id="chunkCountText" class="metric-val">0</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Extracted text -->
-            <section class="card formal-panel results-section">
-                <div class="results-header">
-                    <h2><i class="fa-solid fa-paragraph"></i> Texto Extraído & Metadatos</h2>
-                    <div class="result-actions hidden" id="resultActions">
-                        <button id="btnCopyText" class="btn-icon-label"><i class="fa-solid fa-copy"></i> Copiar</button>
-                        <button id="btnDownloadText" class="btn-icon-label"><i class="fa-solid fa-file-export"></i> Exportar TXT</button>
-                    </div>
-                </div>
-
-                <div id="emptyResultState" class="empty-state">
-                    <i class="fa-solid fa-newspaper"></i>
-                    <p>Cargue un documento o pulse <strong>Ver</strong> en la tabla para consultar su texto y metadatos.</p>
-                </div>
-
-                <div id="metadataGrid" class="metadata-grid hidden">
-                    <div class="meta-card">
-                        <i class="fa-solid fa-font icon"></i>
-                        <div><span class="meta-val" id="metaWords">0</span><span class="meta-key">Palabras</span></div>
-                    </div>
-                    <div class="meta-card">
-                        <i class="fa-solid fa-globe icon"></i>
-                        <div><span class="meta-val" id="metaLang">N/A</span><span class="meta-key">Idioma</span></div>
-                    </div>
-                    <div class="meta-card">
-                        <i class="fa-solid fa-hourglass-half icon"></i>
-                        <div><span class="meta-val" id="metaReadTime">0 min</span><span class="meta-key">Lectura</span></div>
-                    </div>
-                    <div class="meta-card">
-                        <i class="fa-solid fa-puzzle-piece icon"></i>
-                        <div><span class="meta-val" id="metaChunks">0</span><span class="meta-key">Chunks</span></div>
-                    </div>
-                </div>
-
-                <div id="textContainer" class="text-container hidden">
-                    <textarea id="extractedTextarea" readonly placeholder="El contenido textual extraído aparecerá en esta zona..."></textarea>
-                </div>
-            </section>
-        </main>
-
-        <!-- Documents registry with lifecycle actions -->
-        <section class="card formal-panel history-section">
-            <div class="history-header">
-                <div>
-                    <h2><i class="fa-solid fa-box-archive"></i> Documentos Registrados</h2>
-                    <p class="section-desc compact">Desactivar oculta el documento de las búsquedas sin borrar sus vectores · Reactivar lo devuelve sin reprocesar · Eliminar borra documento, chunks, embeddings y archivo.</p>
-                </div>
-                <button id="btnRefreshHistory" class="btn-secondary"><i class="fa-solid fa-rotate"></i> Actualizar</button>
+        <div class="drawer-body">
+            <div class="kpi-grid" id="metadataGrid">
+                <div class="kpi-tile"><span class="kpi-val mono" id="metaWords">0</span><span class="kpi-key">Palabras</span></div>
+                <div class="kpi-tile"><span class="kpi-val mono" id="metaLang">-</span><span class="kpi-key">Idioma</span></div>
+                <div class="kpi-tile"><span class="kpi-val mono" id="metaReadTime">0m</span><span class="kpi-key">Lectura</span></div>
+                <div class="kpi-tile"><span class="kpi-val mono" id="metaChunks">0</span><span class="kpi-key">Chunks</span></div>
             </div>
 
-            <div class="table-responsive">
-                <table class="history-table">
-                    <thead>
-                        <tr>
-                            <th>Documento</th>
-                            <th>Estado</th>
-                            <th>Progreso</th>
-                            <th>Chunks</th>
-                            <th>Búsqueda</th>
-                            <th>Tamaño</th>
-                            <th>Fecha</th>
-                            <th class="col-actions">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyTableBody">
-                        <tr><td colspan="8" class="text-center">Consultando registros en base de datos...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <p id="historyFooter" class="table-footer"></p>
-        </section>
-
-        <!-- Semantic search -->
-        <section class="card formal-panel search-section">
-            <div class="panel-header">
-                <h2><i class="fa-solid fa-magnifying-glass"></i> Búsqueda Semántica</h2>
-                <span class="gold-badge">pgvector · coseno</span>
-            </div>
-            <p class="section-desc">Solo se buscan chunks de documentos <strong>activos</strong> y <strong>COMPLETED</strong>.</p>
-
-            <form id="searchForm" class="search-form">
-                <input type="text" id="searchQuery" class="text-input grow" placeholder="Escriba su consulta…" required>
-                <label class="field">
-                    <span class="field-label">Modelo</span>
-                    <select id="searchModel" class="text-input"></select>
-                </label>
-                <label class="field narrow">
-                    <span class="field-label">top_k</span>
-                    <input type="number" id="searchTopK" class="text-input" value="5" min="1" max="50">
-                </label>
-                <button type="submit" id="btnSearch" class="btn-primary">
-                    <i class="fa-solid fa-magnifying-glass"></i> Buscar
-                </button>
-            </form>
-            <p id="modelInfo" class="model-info"></p>
-
-            <div id="searchMeta" class="search-meta hidden"></div>
-            <div id="searchResults" class="result-cards"></div>
-        </section>
-
-        <!-- RAG agent -->
-        <section class="card formal-panel agent-section">
-            <div class="panel-header">
-                <h2><i class="fa-solid fa-robot"></i> Agente RAG</h2>
-                <span class="gold-badge">Tool calling + citas</span>
-            </div>
-            <p class="section-desc">El agente decide cuándo llamar a <code>search_corpus</code> y cita cada afirmación como <code>[archivo, chunk #n]</code>.</p>
-
-            <form id="agentForm" class="search-form">
-                <input type="text" id="agentQuestion" class="text-input grow" placeholder="Haga una pregunta sobre el corpus…" required>
-                <label class="field">
-                    <span class="field-label">Modelo de búsqueda</span>
-                    <select id="agentModel" class="text-input">
-                        <option value="">Por defecto del servidor</option>
-                    </select>
-                </label>
-                <button type="submit" id="btnAsk" class="btn-primary">
-                    <i class="fa-solid fa-paper-plane"></i> Preguntar
-                </button>
-            </form>
-
-            <div id="agentOutput" class="agent-output hidden">
-                <div class="agent-answer-block">
-                    <div class="agent-answer-header">
-                        <span class="status-title">Respuesta</span>
-                        <span id="agentModels" class="job-id-mono"></span>
-                    </div>
-                    <div id="agentAnswer" class="agent-answer"></div>
-                </div>
-                <div class="agent-columns">
-                    <div>
-                        <h3 class="sub-heading"><i class="fa-solid fa-quote-left"></i> Citas</h3>
-                        <ul id="agentCitations" class="citation-list"></ul>
-                    </div>
-                    <div>
-                        <h3 class="sub-heading"><i class="fa-solid fa-list-ol"></i> Traza de tool calls</h3>
-                        <ol id="agentTrace" class="trace-list"></ol>
-                    </div>
+            <div class="drawer-text-head">
+                <span class="label-caps">Texto extraído</span>
+                <div class="drawer-text-actions">
+                    <button id="btnCopyText" class="btn btn-secondary btn-xs">Copiar</button>
+                    <button id="btnDownloadText" class="btn btn-secondary btn-xs">Exportar .txt</button>
                 </div>
             </div>
-        </section>
-    </div>
+
+            <textarea id="extractedTextarea" class="drawer-textarea" readonly placeholder="Cargando contenido…"></textarea>
+        </div>
+    </aside>
 
     <script src="/static/app.js"></script>
 </body>
